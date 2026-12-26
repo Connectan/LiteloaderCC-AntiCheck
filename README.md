@@ -63,3 +63,7 @@
 我在一次抓包里看到，服务器指定了 **26 项检查**。把同一版本的检查组件单独跑一遍，它向本机系统查询了 **153 次**，最后生成一份包含 **136 个字段**的报告。图里的 153 数的是本机查询次数。
 
 [三端字段清单](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/field-reference.zh-CN.md) · [桌面端隐私图解](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/desktop-privacy-guide.md) · [插件界面文案](renderer.js) · [项目首页](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/README.md)
+
+---
+
+<p align="center"><strong>友情链接</strong> · <a href="https://linux.do/">LINUX DO</a></p>

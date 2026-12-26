@@ -63,3 +63,7 @@ That's why I wrote **anti-check** for [LiteLoaderCC](https://github.com/LiteLoad
 In one captured response, the server requested **26 checks**. When I ran the same version of the component offline, it made **153 queries** to the local system and produced a report with **136 fields**. That's 153 local queries, not 153 network requests.
 
 [Field guide](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/field-reference.md) · [Desktop privacy guide (Chinese)](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/docs/desktop-privacy-guide.md) · [UI labels](renderer.js) · [LiteLoaderCC home](https://github.com/LiteLoaderCC/LiteloaderCC/blob/main/README.en.md)
+
+---
+
+<p align="center"><strong>Community links</strong> · <a href="https://linux.do/">LINUX DO</a></p>
