@@ -1,6 +1,6 @@
 # anti-check
 
-LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-anti-check`）。用来 mock 设备检查（`device_check_token` / `umber-finch`）的两类返回值：
+LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。用来 mock 设备检查（`device_check_token` / `umber-finch`）的两类返回值：
 
 1. **外层 facts**：`sync.r` JSON 里的 `d1..d68` 字段（请求发出前修改）。
 2. **内层原生查询**：heavy-work worker 里 wasm 调用的 `umberFinchAsk(key, query, arg)` 返回值。
