@@ -1,9 +1,9 @@
 {
   "id": "anti-check",
   "name": "Anti Check",
-  "version": "1.7.4",
+  "version": "1.8.1",
   "repository": "LiteLoaderCC/LiteloaderCC-AntiCheck",
-  "description": "Unified anti-block with natural real-hardware profiles, matched GPU drivers, socket-compatible CPU/motherboard selection, dynamic uptime/input counters, separate desktop/CLI sections and CLI telemetry rewriting",
+  "description": "Unified anti-block with natural real-hardware profiles, matched GPU drivers, socket-compatible CPU/motherboard selection, region/timezone/locale fields, dynamic uptime/input counters, separate desktop/CLI sections and CLI telemetry rewriting",
   "author": "WJZ_P",
   "icon": "icon.svg",
   "main": "main.cjs",

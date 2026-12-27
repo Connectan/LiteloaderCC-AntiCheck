@@ -41,7 +41,7 @@
 
 1. **进入 LiteLoaderCC。** 在登录页点「设置 LiteLoaderCC 插件」，或在 Claude 的设置里打开「LiteLoaderCC」。
 2. **点左侧的 Anti Check。** 如果列表里没有，把本仓库放进 LiteLoaderCC 的插件目录（Windows 为 `%APPDATA%\LiteLoaderCC\plugins\anti-check`，macOS 为 `~/Library/Application Support/LiteLoaderCC/plugins/anti-check`），然后重启 Claude。
-3. **先看「桌面端设备检查」。** 挑一条你熟悉的信息，例如系统版本，和电脑设置里的版本号对照一下。
+3. **先看「桌面端设备检查」。** 挑一条你熟悉的信息，例如系统版本，和电脑设置里的版本号对照一下。字段太多时用列表上方的筛选框，名称、编号、说明和注册表项都能搜，也支持模糊匹配。
 
 ![Anti Check 插件主页面：配置方案、解密状态、Hook 状态、密钥与规则统计](docs/images/anti-check-panel.png)
 
@@ -55,6 +55,8 @@
 | Claude Code CLI | 命令行端的单独分区。比如 CPU 和内存，使用事件里记录的是进程用量。 |
 
 **发截图前，先遮住用户名、完整路径和机器标识。** 面板里能看到的是真实的本机信息。
+
+时区、locale、国家代码、首选语言列表、显示器列表、空闲时长分档、应用版本和启动耗时现在也都在可自定义字段里，可以保留原样、固定成自定义值或随机生成。随机配置的地区池不会生成中国相关的时区、语言或国家代码（如 `zh-CN`、`Asia/Shanghai`、`CN`、`HK`、`MO`、`TW`）；手动固定值不受这个池限制。时区/语言/国家最好跟实际出口地区保持一致，否则字段之间或与网络出口不一致反而更显眼。
 
 ## 查看证据
 

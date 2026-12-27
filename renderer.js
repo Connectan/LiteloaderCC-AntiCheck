@@ -65,6 +65,12 @@
       rawHint: 'Array of {match, encoding, value}. match is exact or a prefix ending with *; encoding is hex, base64, utf8, utf16le or null (returns null). The template below uses real query strings; entries with an empty value do not take effect.',
       saveRaw: 'Save raw rules',
       invalidJson: 'Raw rules must be a JSON array',
+      filterLabel: 'Filter fields',
+      filterPlaceholder: 'Filter by name, id, description or registry key',
+      filterClear: 'Clear filter',
+      filterCount: '{n} matching',
+      filterFuzzy: 'No exact match, showing {n} similar',
+      filterEmpty: 'No matching fields',
     },
     'zh-CN': {
       settingsTitle: '检测与过滤',
@@ -126,6 +132,12 @@
       rawHint: '数组，每项 {match, encoding, value}。match 写完整查询或以 * 结尾的前缀；encoding 为 hex、base64、utf8、utf16le 或 null（返回 null）。下面默认列出真实查询格式，value 留空的条目不会生效，填上值后才会保存。',
       saveRaw: '保存原始规则',
       invalidJson: '原始规则必须是 JSON 数组',
+      filterLabel: '筛选字段',
+      filterPlaceholder: '筛选字段：名称、编号、说明或注册表项，支持模糊匹配',
+      filterClear: '清除筛选',
+      filterCount: '{n} 项匹配',
+      filterFuzzy: '没有完全匹配，显示 {n} 项相近的字段',
+      filterEmpty: '没有匹配的字段',
     },
     'zh-TW': {
       settingsTitle: '檢測與過濾',
@@ -187,6 +199,12 @@
       rawHint: '陣列，每項 {match, encoding, value}。match 寫完整查詢或以 * 結尾的前綴；encoding 為 hex、base64、utf8、utf16le 或 null（回傳 null）。下面預設列出真實查詢格式，value 留空的項目不會生效，填上值後才會儲存。',
       saveRaw: '儲存原始規則',
       invalidJson: '原始規則必須是 JSON 陣列',
+      filterLabel: '篩選欄位',
+      filterPlaceholder: '篩選欄位：名稱、編號、說明或登錄機碼，支援模糊比對',
+      filterClear: '清除篩選',
+      filterCount: '{n} 項符合',
+      filterFuzzy: '沒有完全符合，顯示 {n} 項相近的欄位',
+      filterEmpty: '沒有符合的欄位',
     },
   };
 
@@ -212,6 +230,46 @@
     return (n / 1024 / 1024).toFixed(1) + ' MB';
   };
   const fmt = (template, vars) => template.replace(/\{(\w+)\}/g, (_, key) => vars[key] === undefined ? '' : String(vars[key]));
+
+  // ---- filtering of the fields
+
+  /** Only letters and digits count: "secureboot" finds "Secure Boot". */
+  const plain = (value) => String(value || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const termsOf = (query) => query.split(/\s+/).map(plain).filter(Boolean);
+
+  /** What a field is found by: `all` for exact matches, the short `names` for similar ones. */
+  const searchable = (names, more = []) => {
+    const short = names.map(plain).filter(Boolean);
+    return { names: short, all: [...short, ...more.map(plain)].join('\n') };
+  };
+  const itemWords = (item, group) => searchable(
+    [item.title.zh, item.title.en, item.id, String(item.query || '').split('|').pop()],
+    [item.description?.zh, item.description?.en, item.query, group.title.zh, group.title.en]);
+
+  /** The letters of the term in this order, with few others in between. */
+  const similar = (term, name) => {
+    if (term.length < 2) return false;
+    for (let start = name.indexOf(term[0]); start !== -1; start = name.indexOf(term[0], start + 1)) {
+      let at = start;
+      for (let i = 1; i < term.length && at !== -1; i += 1) at = name.indexOf(term[i], at + 1);
+      if (at === -1) return false;
+      if (at - start < term.length * 3) return true;
+    }
+    return false;
+  };
+  const matchesExactly = (terms, words) => terms.every((term) => words.all.includes(term));
+  const matchesRoughly = (terms, words) => terms.every((term) => words.all.includes(term)
+    || words.names.some((name) => similar(term, name)));
+
+  const svgIcon = (path) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const attrs = { viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'aria-hidden': 'true' };
+    for (const [key, value] of Object.entries(attrs)) svg.setAttribute(key, value);
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    line.setAttribute('d', path);
+    svg.append(line);
+    return svg;
+  };
 
   claudePlugins.registerSettingsPage(PLUGIN_ID, {
     async render(container, ui) {
@@ -389,8 +447,91 @@
       let statusNode = null;
       let rawArea = null;
 
+      // Also created once: the text stays when the page is redrawn.
+      let sections = []; // { node, card, rows: [{ node, words }] }
+      let headings = []; // { node, sections }
+      const filterInput = HTML('input', {
+        type: 'text', class: 'llcc-field', spellcheck: 'false', autocomplete: 'off', maxlength: '100',
+        placeholder: text.filterPlaceholder, 'aria-label': text.filterLabel,
+        style: 'width:100%;height:36px;padding:0 36px 0 34px;',
+      });
+      const filterClear = HTML('button', {
+        type: 'button', title: text.filterClear, 'aria-label': text.filterClear,
+        style: 'position:absolute;right:6px;top:6px;display:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:none;color:var(--cds-text-secondary);',
+      }, svgIcon('M4.5 4.5l7 7M11.5 4.5l-7 7'));
+      const filterStatus = HTML('span', {
+        role: 'status', class: 'llcc-muted', style: 'font-size:12px;line-height:18px;padding:0 2px;',
+      });
+      const filterBox = HTML('div', {
+        role: 'search',
+        style: 'position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:6px;margin:-10px 0;padding:10px 0;background:var(--cds-surface-2);',
+      },
+        HTML('div', { style: 'position:relative;' },
+          HTML('span', {
+            style: 'position:absolute;left:11px;top:10px;display:flex;pointer-events:none;color:var(--cds-text-secondary);',
+          }, svgIcon('M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM10.7 10.7 14 14')),
+          filterInput, filterClear),
+        filterStatus);
+
+      function applyFilter() {
+        const terms = termsOf(filterInput.value);
+        const rows = sections.flatMap((section) => section.rows);
+        let matches = matchesExactly;
+        let message = '';
+        if (terms.length) {
+          let count = rows.filter((row) => matches(terms, row.words)).length;
+          message = text.filterCount;
+          if (!count) {
+            matches = matchesRoughly;
+            count = rows.filter((row) => matches(terms, row.words)).length;
+            message = count ? text.filterFuzzy : text.filterEmpty;
+          }
+          message = fmt(message, { n: count });
+        }
+        for (const section of sections) {
+          // Taken out instead of hidden, as the lines between rows depend on their neighbours.
+          const shown = section.rows.filter((row) => matches(terms, row.words)).map((row) => row.node);
+          section.card.replaceChildren(...shown);
+          section.node.style.display = shown.length ? '' : 'none';
+        }
+        for (const heading of headings) {
+          heading.node.style.display = heading.sections.some((section) => section.card.hasChildNodes()) ? 'flex' : 'none';
+        }
+        filterClear.style.display = filterInput.value ? 'flex' : 'none';
+        filterStatus.style.display = message ? '' : 'none';
+        filterStatus.textContent = message;
+      }
+      const clearFilter = () => {
+        filterInput.value = '';
+        applyFilter();
+        filterInput.focus({ preventScroll: true });
+      };
+      let composing = false; // an input method is being used
+      filterInput.addEventListener('compositionstart', () => { composing = true; });
+      filterInput.addEventListener('compositionend', () => { composing = false; applyFilter(); });
+      filterInput.addEventListener('blur', () => { composing = false; });
+      filterInput.addEventListener('input', () => { if (!composing) applyFilter(); });
+      filterClear.addEventListener('click', clearFilter);
+      // Escape clears the filter first; without one it closes Claude's dialog as usual.
+      const onKeyDown = (event) => {
+        if (event.key !== 'Escape' || event.isComposing || !filterInput.value || document.activeElement !== filterInput) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        clearFilter();
+      };
+      window.addEventListener('keydown', onKeyDown, true);
+      /** Stick to the very top: the padding of the scrolling element would leave a gap. */
+      const placeFilter = () => {
+        let scroller = container.parentElement;
+        while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+        filterBox.style.top = scroller ? '-' + getComputedStyle(scroller).paddingTop : '0';
+      };
+      window.addEventListener('resize', placeFilter);
+
       function draw() {
         const next = document.createDocumentFragment();
+        sections = [];
+        headings = [];
         const add = (node) => next.append(node);
         add(profileCard);
         statusNode = header();
@@ -471,12 +612,25 @@
           return node;
         };
 
+        const addSection = (title, rows) => {
+          const node = styleGroup(ui.group(title, ...rows.map((row) => row.node)));
+          sections.push({ node, card: rows[0].node.parentElement, rows });
+          add(node);
+        };
+        /** A heading that is shown as long as one of the sections added by `fill` is. */
+        const addHeading = (node, fill) => {
+          const first = sections.length;
+          add(node);
+          fill();
+          headings.push({ node, sections: sections.slice(first) });
+        };
+
         const addGroup = (id) => {
           const group = catalog.groups.find((g) => g.id === id);
           if (!group) return;
           const items = catalog.items.filter((item) => item.group === id);
           if (!items.length) return;
-          add(styleGroup(ui.group(localize(group.title), ...items.map(itemRow))));
+          addSection(localize(group.title), items.map((item) => ({ node: itemRow(item), words: itemWords(item, group) })));
         };
 
         add(styleGroup(ui.group(text.settingsTitle,
@@ -504,12 +658,15 @@
           HTML('h3', { style: 'margin:0;font-size:17px;line-height:23px;font-weight:700;letter-spacing:.01em;', text: title }),
           hint ? HTML('span', { class: 'llcc-muted', style: 'font-size:12px;line-height:18px;', text: hint }) : null);
 
-        add(platformHeading(text.desktopSection, text.desktopSectionHint));
-        for (const group of desktopOuterGroups) addGroup(group.id);
-        if (desktopFinchGroups.length) {
-          add(moduleHeading(text.umberFinchSection, text.umberFinchSectionHint));
-          for (const group of desktopFinchGroups) addGroup(group.id);
-        }
+        add(filterBox);
+        addHeading(platformHeading(text.desktopSection, text.desktopSectionHint), () => {
+          for (const group of desktopOuterGroups) addGroup(group.id);
+          if (desktopFinchGroups.length) {
+            addHeading(moduleHeading(text.umberFinchSection, text.umberFinchSectionHint), () => {
+              for (const group of desktopFinchGroups) addGroup(group.id);
+            });
+          }
+        });
 
         const rawTemplate = state.rawRules && state.rawRules.length
           ? state.rawRules
@@ -531,14 +688,20 @@
             state = await claudePlugins.invoke(PLUGIN_ID, 'setRawRules', parsed);
             draw();
           })));
-        add(styleGroup(ui.group(text.advanced, ui.row({ title: text.rawTitle, description: text.rawHint }, rawControl))));
+        addSection(text.advanced, [{
+          node: ui.row({ title: text.rawTitle, description: text.rawHint }, rawControl),
+          words: searchable([text.rawTitle, text.advanced]),
+        }]);
 
         if (cliGroups.length) {
-          add(platformHeading(text.cliSection, text.cliSectionHint));
-          for (const group of cliGroups) addGroup(group.id);
+          addHeading(platformHeading(text.cliSection, text.cliSectionHint), () => {
+            for (const group of cliGroups) addGroup(group.id);
+          });
         }
 
+        applyFilter();
         container.replaceChildren(next);
+        placeFilter();
       }
 
       draw();
@@ -556,11 +719,14 @@
           const next = await claudePlugins.invoke(PLUGIN_ID, 'getState');
           if (state !== before) return; // changed here in the meantime
           const active = container.contains(document.activeElement) ? document.activeElement : null;
-          const editing = active?.matches('input, select, textarea') || rawArea.value !== rawArea.defaultValue;
+          const editing = (active === filterInput ? composing : active?.matches('input, select, textarea'))
+            || rawArea.value !== rawArea.defaultValue;
           if (rowsOf(next) !== rowsOf(state) && !editing) {
             state = next;
+            const { selectionStart, selectionEnd } = filterInput;
             draw();
             if (active?.isConnected) active.focus({ preventScroll: true });
+            if (active === filterInput) filterInput.setSelectionRange(selectionStart, selectionEnd);
           } else if (statusOf(next) !== statusOf(state)) {
             state = { ...state, crypto: next.crypto, stats: next.stats };
             const status = header();
@@ -574,6 +740,8 @@
       return () => {
         clearInterval(timer);
         clearTimeout(resultTimer);
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('resize', placeFilter);
       };
     },
   });

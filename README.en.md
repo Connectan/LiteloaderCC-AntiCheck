@@ -41,7 +41,7 @@ That's why I wrote **anti-check** for [LiteLoaderCC](https://github.com/LiteLoad
 
 1. **Open LiteLoaderCC.** Choose **Set up LiteLoaderCC plugins** on the sign-in screen, or open **LiteLoaderCC** in Claude's settings.
 2. **Select Anti Check** in the sidebar. If it is not listed, copy this repository into the LiteLoaderCC plugins directory (Windows: `%APPDATA%\LiteLoaderCC\plugins\anti-check`, macOS: `~/Library/Application Support/LiteLoaderCC/plugins/anti-check`) and restart Claude.
-3. **Start with Desktop device check.** Pick something familiar, such as your operating system version, and compare it with the version shown in your system settings.
+3. **Start with Desktop device check.** Pick something familiar, such as your operating system version, and compare it with the version shown in your system settings. The filter box above the list finds fields by name, id, description or registry key, and also shows similar matches.
 
 ![Anti Check plugin main page: profile scheme, decryption status, hook status, key and rule statistics](docs/images/anti-check-panel.png)
 
@@ -55,6 +55,8 @@ That's why I wrote **anti-check** for [LiteLoaderCC](https://github.com/LiteLoad
 | Claude Code CLI | A separate section for the command line. CPU and memory figures in usage events describe the process's resource use. |
 
 **Before sharing screenshots, hide usernames, full paths, and device identifiers.** The panel can display real values from your computer.
+
+Time zone, locale, country code, preferred languages, display list, idle bucket, app version, and startup time are now customizable fields too: keep the original value, fix a custom value, or generate a random one. The random profile pool never generates China-related time zones, locales, or country codes (such as `zh-CN`, `Asia/Shanghai`, `CN`, `HK`, `MO`, `TW`); fixed custom values are not restricted by that pool. Keep time zone, language, and country aligned with your actual egress region, otherwise the mismatch between fields or with the network exit can stand out even more.
 
 ## Evidence
 

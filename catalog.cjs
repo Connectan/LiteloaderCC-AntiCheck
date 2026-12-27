@@ -25,6 +25,45 @@ const randomUserDataPath = () => `C:\\Users\\${pick(USER_NAMES)}\\AppData\\Roami
 // same machine node; a random v4 UUID is an easy synthetic tell.
 const randomHwProfileGuid = () =>
   `{${hexBytes(4)}-${hexBytes(2)}-11f0-${hexBytes(2)}-806e6f6e6963}`;
+// Region presets for the random profile pool. Chinese mainland, Hong Kong,
+// Macao and Taiwan locales/countries/time zones are intentionally excluded.
+// Fixed custom rules can still enter any value the user chooses.
+const REGION_PROFILES = [
+  { locale: 'en-US', country: 'US', timezone: 'America/New_York', languages: ['en-US', 'en'] },
+  { locale: 'en-US', country: 'US', timezone: 'America/Chicago', languages: ['en-US', 'en'] },
+  { locale: 'en-US', country: 'US', timezone: 'America/Denver', languages: ['en-US', 'en'] },
+  { locale: 'en-US', country: 'US', timezone: 'America/Los_Angeles', languages: ['en-US', 'en'] },
+  { locale: 'en-CA', country: 'CA', timezone: 'America/Toronto', languages: ['en-CA', 'en'] },
+  { locale: 'en-CA', country: 'CA', timezone: 'America/Vancouver', languages: ['en-CA', 'en'] },
+  { locale: 'en-GB', country: 'GB', timezone: 'Europe/London', languages: ['en-GB', 'en'] },
+  { locale: 'en-IE', country: 'IE', timezone: 'Europe/Dublin', languages: ['en-IE', 'en'] },
+  { locale: 'de-DE', country: 'DE', timezone: 'Europe/Berlin', languages: ['de-DE', 'de'] },
+  { locale: 'fr-FR', country: 'FR', timezone: 'Europe/Paris', languages: ['fr-FR', 'fr'] },
+  { locale: 'es-ES', country: 'ES', timezone: 'Europe/Madrid', languages: ['es-ES', 'es'] },
+  { locale: 'it-IT', country: 'IT', timezone: 'Europe/Rome', languages: ['it-IT', 'it'] },
+  { locale: 'nl-NL', country: 'NL', timezone: 'Europe/Amsterdam', languages: ['nl-NL', 'nl'] },
+  { locale: 'sv-SE', country: 'SE', timezone: 'Europe/Stockholm', languages: ['sv-SE', 'sv'] },
+  { locale: 'pl-PL', country: 'PL', timezone: 'Europe/Warsaw', languages: ['pl-PL', 'pl'] },
+  { locale: 'da-DK', country: 'DK', timezone: 'Europe/Copenhagen', languages: ['da-DK', 'da'] },
+  { locale: 'nb-NO', country: 'NO', timezone: 'Europe/Oslo', languages: ['nb-NO', 'nb'] },
+  { locale: 'fi-FI', country: 'FI', timezone: 'Europe/Helsinki', languages: ['fi-FI', 'fi'] },
+  { locale: 'ja-JP', country: 'JP', timezone: 'Asia/Tokyo', languages: ['ja-JP', 'ja'] },
+  { locale: 'ko-KR', country: 'KR', timezone: 'Asia/Seoul', languages: ['ko-KR', 'ko'] },
+  { locale: 'en-AU', country: 'AU', timezone: 'Australia/Sydney', languages: ['en-AU', 'en'] },
+  { locale: 'en-NZ', country: 'NZ', timezone: 'Pacific/Auckland', languages: ['en-NZ', 'en'] },
+];
+const DISPLAY_SETS = [
+  ['1920x1080:60:100:e'],
+  ['2560x1440:60:100:e'],
+  ['2560x1440:144:100:e'],
+  ['3440x1440:100:100:e'],
+  ['3840x2160:60:150:e'],
+  ['1920x1200:60:125:e'],
+  ['1920x1080:60:100:e', '2560x1440:60:100:e'],
+  ['2560x1440:60:100:e', '3840x2160:60:150:e'],
+];
+const APP_VERSIONS = ['20.3155.1'];
+const IDLE_BUCKETS = [60, 600, 3600, 86400];
 function randomInputCounts() {
   if (Math.random() < 0.45) return '0,0,0,0';
   const rawKeyDown = int(1, 90);
@@ -138,6 +177,13 @@ const ITEMS = [
     random: () => pick(GPU_DRIVERS),
   },
   {
+    id: 'fact.d11', layer: 'outer', group: 'outer', field: 'd11', kind: 'list',
+    title: { zh: '显示器列表', en: 'Display list' },
+    description: { zh: '外层 d11：宽x高:刷新率:缩放%:i/e，多个用逗号分隔', en: 'Outer d11: WxH:refresh:scale%:i/e, comma separated' },
+    placeholder: DISPLAY_SETS[1][0],
+    random: () => pick(DISPLAY_SETS).slice(),
+  },
+  {
     id: 'fact.d12', layer: 'outer', group: 'outer', field: 'd12', kind: 'int',
     title: { zh: '主屏色深', en: 'Primary display color depth' },
     description: { zh: '外层 d12', en: 'Outer d12' },
@@ -150,6 +196,41 @@ const ITEMS = [
     description: { zh: '外层 d13', en: 'Outer d13' },
     placeholder: '120',
     random: () => int(1, 10080),
+  },
+  {
+    id: 'fact.d18', layer: 'outer', group: 'outer', field: 'd18', kind: 'string',
+    title: { zh: '系统 locale', en: 'System locale' },
+    description: { zh: '外层 d18，例如 en-US；与 d19/d20/d21 一起构成地区画像', en: 'Outer d18, e.g. en-US; together with d19/d20/d21 forms the region profile' },
+    placeholder: 'en-US',
+    random: () => pick(REGION_PROFILES).locale,
+  },
+  {
+    id: 'fact.d19', layer: 'outer', group: 'outer', field: 'd19', kind: 'string',
+    title: { zh: '国家/地区代码', en: 'Country/region code' },
+    description: { zh: '外层 d19，例如 US；随机池不包含中国相关地区代码', en: 'Outer d19, e.g. US; the random pool excludes China-related codes' },
+    placeholder: 'US',
+    random: () => pick(REGION_PROFILES).country,
+  },
+  {
+    id: 'fact.d20', layer: 'outer', group: 'outer', field: 'd20', kind: 'list',
+    title: { zh: '首选系统语言列表', en: 'Preferred system languages' },
+    description: { zh: '外层 d20，最多 4 项，多个用逗号分隔', en: 'Outer d20, up to four entries, comma separated' },
+    placeholder: 'en-US, en',
+    random: () => pick(REGION_PROFILES).languages.slice(),
+  },
+  {
+    id: 'fact.d21', layer: 'outer', group: 'outer', field: 'd21', kind: 'string',
+    title: { zh: '时区', en: 'Time zone' },
+    description: { zh: '外层 d21，IANA 时区，例如 America/New_York；随机池不包含中国时区', en: 'Outer d21, IANA zone such as America/New_York; the random pool excludes China time zones' },
+    placeholder: 'America/New_York',
+    random: () => pick(REGION_PROFILES).timezone,
+  },
+  {
+    id: 'fact.d23', layer: 'outer', group: 'outer', field: 'd23', kind: 'int',
+    title: { zh: '空闲时长分档（秒）', en: 'Idle-time bucket (seconds)' },
+    description: { zh: '外层 d23：60 / 600 / 3600 / 86400', en: 'Outer d23: 60, 600, 3600 or 86400' },
+    placeholder: '3600',
+    random: () => pick(IDLE_BUCKETS),
   },
   {
     id: 'fact.d22', layer: 'outer', group: 'outer', field: 'd22', kind: 'bool',
@@ -206,6 +287,27 @@ const ITEMS = [
     description: { zh: '外层 d68', en: 'Outer d68' },
     placeholder: 'false',
     random: () => false,
+  },
+  {
+    id: 'fact.d224', layer: 'outer', group: 'outer', field: 'd224', kind: 'string',
+    title: { zh: '应用版本号', en: 'Application version' },
+    description: { zh: '外层 d224，Electron app.getVersion()', en: 'Outer d224, Electron app.getVersion()' },
+    placeholder: APP_VERSIONS[0],
+    random: () => pick(APP_VERSIONS),
+  },
+  {
+    id: 'fact.d225', layer: 'outer', group: 'outer', field: 'd225', kind: 'int',
+    title: { zh: '构建发布年龄（小时）', en: 'Build age (hours)' },
+    description: { zh: '外层 d225：当前时间与构建 commit 时间相差的小时数', en: 'Outer d225: hours from build commit time to now' },
+    placeholder: '168',
+    random: () => int(24, 720),
+  },
+  {
+    id: 'fact.d226', layer: 'outer', group: 'outer', field: 'd226', kind: 'int',
+    title: { zh: '主 bundle 启动耗时（毫秒）', en: 'Main bundle startup time (ms)' },
+    description: { zh: '外层 d226', en: 'Outer d226' },
+    placeholder: '2400',
+    random: () => int(800, 4800),
   },
 
   // ----------------------------------------------- given fields passed to wasm
@@ -280,6 +382,13 @@ const ITEMS = [
     title: { zh: '通过 --startup 启动', en: 'Started with --startup' },
     description: { zh: '直接传给 wasm 的 given（d222）', en: 'Given d222' },
     placeholder: 'false', random: () => false,
+  },
+  {
+    id: 'given.d223', layer: 'given', group: 'inner.given', givenKey: 'd223', kind: 'string',
+    title: { zh: 'macOS DeviceCheck 令牌', en: 'macOS DeviceCheck token' },
+    description: { zh: '仅 macOS 有 grant 时由 swift_addon 生成并作为 given 传给 wasm；Windows 不发送该键。可固定或随机覆盖。', en: 'Sent as given only on macOS with a grant (swift_addon); absent on Windows. Override with a fixed or random value.' },
+    placeholder: '<base64url DeviceCheck token>',
+    random: () => crypto.randomBytes(96).toString('base64url'),
   },
   {
     id: 'given.d39', layer: 'given', group: 'inner.given', givenKey: '__d39', kind: 'bool',
@@ -827,6 +936,8 @@ const OS_PROFILES = [
 // values; they do not change on every check.
 function generateRandomProfileRules() {
   const profile = pick(OS_PROFILES);
+  const region = pick(REGION_PROFILES);
+  const displaySet = pick(DISPLAY_SETS);
   const board = pick(hardware.MOTHERBOARDS);
   const socketCpus = hardware.CPUS.filter((entry) => entry.socket === board.socket);
   let cpuPool = socketCpus;
@@ -878,15 +989,24 @@ function generateRandomProfileRules() {
     'fact.d7': memoryMB,
     'fact.d8': [gpu.id, '1414:8c'],
     'fact.d9': gpuDriver,
+    'fact.d11': displaySet.slice(),
     'fact.d12': 24,
     'fact.d22': false,
     'fact.d24': false,
+    'fact.d18': region.locale,
+    'fact.d19': region.country,
+    'fact.d20': region.languages.slice(),
+    'fact.d21': region.timezone,
+    'fact.d23': pick(IDLE_BUCKETS),
     'fact.d29': 'msix',
     'fact.d40': false,
     'fact.d45': board.product,
     'fact.d46': board.manufacturer,
     'fact.d59': diskGB,
     'fact.d68': false,
+    'fact.d224': pick(APP_VERSIONS),
+    'fact.d225': int(24, 720),
+    'fact.d226': int(800, 4800),
     'inner.machineGuid': uuid(),
     'inner.sqmMachineId': `{${upperUuid()}}`,
     'inner.productId': `00330-${int(10000, 99999)}-${int(10000, 99999)}-AA${pad3(int(0, 999))}`,
@@ -925,6 +1045,7 @@ function generateRandomProfileRules() {
     'given.a': randomUserDataPath(),
     'given.b': 'DIRECT',
     'given.d222': false,
+    'given.d223': crypto.randomBytes(96).toString('base64url'),
     'given.d39': true,
     'cli.rewriteDeviceId': true,
     'cli.rewriteProcess': true,
@@ -957,7 +1078,7 @@ function rawTemplate() {
 }
 
 module.exports = {
-  ITEMS, GROUPS, BY_ID, VM_QUERIES,
+  ITEMS, GROUPS, BY_ID, VM_QUERIES, REGION_PROFILES, DISPLAY_SETS,
   normalizeRule, normalizeRawRules, parseValue, valueToText, randomValue,
   resolveItemValue, resolveGivenValue, findInnerItem, valueFromAsk, encodeRawRule, matchesRawRule, publicCatalog, applyFacts,
   generateRandomProfileRules, recommendedRules, rawTemplate,

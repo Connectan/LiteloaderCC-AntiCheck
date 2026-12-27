@@ -2,9 +2,9 @@
 
 LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。用来 mock 设备检查（`device_check_token` / `umber-finch`）的两类返回值：
 
-1. **外层 facts**：`sync.r` JSON 里的 `d1..d68` 字段（请求发出前修改）。
+1. **外层 facts**：`sync.r` JSON 里的 `d1..d226` 字段（请求发出前修改）。
 2. **内层原生查询**：heavy-work worker 里 wasm 调用的 `umberFinchAsk(key, query, arg)` 返回值。
-3. **内层 given 上下文**：保持第一次响应 `v` 列表不变，在任务消息进入 wasm 之前替换直接传给 wasm 的 given 值（d10/d25/d28/d31/d129/k/d130/d176/d177/a/b/d222），以及通过主进程 native hook 用软件 P-384 密钥生成 d39 证明，避免直接删字段造成 `v` 与上报不匹配。
+3. **内层 given 上下文**：保持第一次响应 `v` 列表不变，在任务消息进入 wasm 之前替换直接传给 wasm 的 given 值（d10/d25/d28/d31/d129/k/d130/d176/d177/a/b/d222/d223），以及通过主进程 native hook 用软件 P-384 密钥生成 d39 证明，避免直接删字段造成 `v` 与上报不匹配。`d223` 仅 macOS 有 grant 时发送，Windows 不发送。
 4. 先用内置的已知可解密密钥（前 32 字节）尝试解密当前 Claude 的 `resources/umber-finch.bin`；若当前版本解密失败，自动等待并捕获 `device_check_token` 响应里的 grant，取前 32 字节持久化后再次尝试。面板展示密钥来源、密钥和解密状态。
 5. 记录每次原样放行的外层 facts / 原生查询值，让设置页在“原样”模式下也能看到最近一次真实值。
 6. **Claude Code CLI 上报改写**：通过 `network-inspector` 的 CLI 代理读取同一份运行时配置，在转发前改写 `/api/event_logging/v2/batch` 遥测和 `/v1/messages` 请求中的设备/会话/本地画像字段；与桌面端共用 `antiBlock` 总开关。
@@ -23,7 +23,7 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 
 - 面板分成两个一级区块：**桌面端设备检查** 和 **Claude Code CLI**。桌面端内部再把 **Umber Finch 模块**（内层 given、内层原生查询、高级原始覆盖）单独标出，外层 facts 放在它前面；两边字段不会混在一起。
 - **启用 Anti-block（桌面端 + CLI）**：总开关，新安装时默认关闭，同时控制桌面 device-check hook 和 Claude Code CLI 上报改写；关闭时全部透传。打开且尚无规则时会自动生成一套固定随机配置，避免只切开关却没有实际屏蔽桌面字段。
-- **生成随机配置**：从相互配套的普通桌面环境中随机生成一套（CPU/内存/主板/BIOS/GPU/Windows 版本构建号相互配套），把 GUID、安装时间等身份字段固定下来；**开机分钟数 fact.d13、BootId 保持“原样”透传**（随真实时间/重启自然变化），5 秒键鼠输入计数 `d176/d177` 使用每次请求重新采样的随机模式，避免固定值暴露合成痕迹；同时给内层 given 设置安全默认（d10=false、d25=000、d28=false、d31=dpapi、d129=2 + 随机 k、d130=false、a=自然用户名路径、b=DIRECT），并开启 d39 软件证明。固定字段生成后每次检查不会变化；再次点击会换一套。**全部恢复原样**会清空规则并关闭 Anti-block。
+- **生成随机配置**：从相互配套的普通桌面环境中随机生成一套（CPU/内存/主板/BIOS/GPU/Windows 版本构建号相互配套；显示器 `d11`、locale `d18`、国家代码 `d19`、首选语言 `d20`、时区 `d21` 取自同一套地区预设；空闲分档 `d23`、应用版本 `d224`、构建年龄 `d225`、启动耗时 `d226` 一并固定），把 GUID、安装时间等身份字段固定下来；**开机分钟数 fact.d13、BootId 保持“原样”透传**（随真实时间/重启自然变化），5 秒键鼠输入计数 `d176/d177` 使用每次请求重新采样的随机模式，避免固定值暴露合成痕迹；同时给内层 given 设置安全默认（d10=false、d25=000、d28=false、d31=dpapi、d129=2 + 随机 k、d130=false、a=自然用户名路径、b=DIRECT），并开启 d39 软件证明。固定字段生成后每次检查不会变化；再次点击会换一套。**全部恢复原样**会清空规则并关闭 Anti-block。地区随机池不包含中国大陆及港澳台相关的 locale、国家代码和时区（如 `zh-CN`、`CN`、`HK`、`MO`、`TW`、`Asia/Shanghai`、`Asia/Hong_Kong`、`Asia/Taipei` 等）；固定值仍可手动输入任意值，但时区/语言/国家建议与实际出口地区保持一致。
 - **真实硬件候选表**：`hardware-data.cjs` 收录 247 个常见桌面 CPU（过滤了低功耗 T 系列、嵌入式 B/E/GE 型号和插槽不匹配的 HEDT X/XE 型号）、409 块真实主板（带 socket 和主板 tier，MSI 只保留 `MS-7xxx` SMBIOS 型号）、99 个现代桌面独立 GPU（真实 PCI vendor:device ID，带 tier 和驱动分组）和 11 档 4 GB 倍数内存容量（8~256 GB）；CPU 与主板按 socket+定位匹配，GPU 与驱动分组严格匹配（RTX 50 只配 572.16+，Arc B 只配新驱动），内存和硬盘容量按 CPU 定位与主板平台上限约束。数据来源见文件头注释：Wikipedia 的 AMD Ryzen / Intel Core desktop 列表、Pangoly 主板库和 pciutils 的 `pci.ids`。
 - **面板头部状态**：显示解密状态（完整载荷已解密 / 等待密钥 / 密钥不匹配 / 未找到载荷）、Claude 版本与载荷信息、三个 hook 状态（✓ / ✕ / … 图标）、外层改写/启用规则计数，以及 32 字节密钥（HEX + base64url，可复制）。加密文件含多个互斥候选块，只需解密一个块就已还原完整载荷；面板会显示“命中候选块 2/4”。
 - **默认值取向**：生成随机配置时，对隐蔽不利的项取 false/干净值（远程调试器、Wine、VM 特征、Defender 被动/关闭、hosts 改写、DevTools、非默认 userData、非公共 TLS 根、代理等为 false/干净）；单项“随机”的安全相关默认值也改为 false/正常。
@@ -48,7 +48,7 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 
 ### 外层 facts
 
-`d1` 系统版本、`d2` 构建字符串、`d3` 架构、`d4` ARM 转译、`d5` CPU 型号、`d6` 核心数、`d7` 内存 MB、`d8` GPU 列表（逗号分隔）、`d9` GPU 驱动、`d12` 色深、`d13` 开机分钟、`d22` 电池供电、`d24` 锁屏、`d29` 安装渠道、`d40` 管理员、`d45` BIOS 产品名、`d46` BIOS 厂商、`d59` 主目录卷 GB、`d68` 远程会话。
+`d1` 系统版本、`d2` 构建字符串、`d3` 架构、`d4` ARM 转译、`d5` CPU 型号、`d6` 核心数、`d7` 内存 MB、`d8` GPU 列表（逗号分隔）、`d9` GPU 驱动、`d11` 显示器列表（`宽x高:刷新率:缩放%:i/e`，逗号分隔）、`d12` 色深、`d13` 开机分钟、`d18` 系统 locale、`d19` 国家/地区代码、`d20` 首选系统语言列表（最多 4 项，逗号分隔）、`d21` 时区（IANA）、`d22` 电池供电、`d23` 空闲时长分档（60/600/3600/86400 秒）、`d24` 锁屏、`d29` 安装渠道、`d40` 管理员、`d45` BIOS 产品名、`d46` BIOS 厂商、`d59` 主目录卷 GB、`d68` 远程会话、`d224` 应用版本号、`d225` 构建发布年龄（小时）、`d226` 主 bundle 启动耗时（ms）。
 
 ### 内层原生查询
 
@@ -57,7 +57,7 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 - **虚拟机特征**：VMware/VirtualBox/QEMU/Parallels/Xen/AWS/GCE/Azure 的服务键与 `SOFTWARE\Microsoft\Virtual Machine\Guest\Parameters`。关闭时返回 `null`（不存在），打开时返回非空文本。
 - **调试/兼容层**：`CheckRemoteDebuggerPresent`、`ntdll!wine_get_version`。
 - **hosts 改写**：覆盖 `K|SystemRoot/System32/drivers/etc/hosts|...` 返回的匹配行；空字符串表示没有改写。
-- **given 上下文**：`d10` GPU 加速禁用、`d25` DevTools/Inspector 三位状态、`d28` 非默认 userData、`d31` 安全存储后端、`d129` 本地随机值状态、`k` 16 字节本地随机值、`d130` 非公共 TLS 根、`d176/d177` 输入计数（随机配置下每次请求重新采样）、`a` userData 路径（自然用户名）、`b` 代理字符串、`d222` `--startup` 启动、`d39` 软件 P-384 硬件证明。任务消息拦截器会保留第一次响应 `v` 列表，只替换 worker 实际收到的 given 值。
+- **given 上下文**：`d10` GPU 加速禁用、`d25` DevTools/Inspector 三位状态、`d28` 非默认 userData、`d31` 安全存储后端、`d129` 本地随机值状态、`k` 16 字节本地随机值、`d130` 非公共 TLS 根、`d176/d177` 输入计数（随机配置下每次请求重新采样）、`a` userData 路径（自然用户名）、`b` 代理字符串、`d222` `--startup` 启动、`d223` macOS DeviceCheck 令牌（仅 macOS 发送）、`d39` 软件 P-384 硬件证明。任务消息拦截器会保留第一次响应 `v` 列表，只替换 worker 实际收到的 given 值。
 
 更复杂的原生返回（模块枚举、固件表、TCP 表、Token 组成员、单字母命令等）没有内置字段，可用“原始查询覆盖”按实际返回格式写十六进制/Base64。TCP 监听端口类代理检测（`GetExtendedTcpTable`）目前仍不在内置字段中；given 中的 `b` 代理字符串已内置为可替换项。
 
@@ -159,13 +159,13 @@ await claudePlugins.invoke('anti-check', 'getStatus');
 
 - 只针对 Windows 版当前观察到的查询格式；Claude 升级后若查询或返回缓冲布局变化，需要按新版本复核。
 - 只 hook `heavyWorkWorker` 里的 `umberFinchAsk`；其它 worker/进程如果也执行设备检查查询，不在此插件覆盖范围。
-- `d10/d25/d28/d31/d129/k/d130/d176/d177/a/b/d222` 等 given 字段通过拦截 worker 任务消息修改；d39 通过主进程 native `hardwareKeyGetOrCreate/hardwareKeySign` hook 用软件 P-384 密钥签名。
+- `d10/d25/d28/d31/d129/k/d130/d176/d177/a/b/d222/d223` 等 given 字段通过拦截 worker 任务消息修改；d39 通过主进程 native `hardwareKeyGetOrCreate/hardwareKeySign` hook 用软件 P-384 密钥签名。
 - `inner.remoteDebugger` 的 16 字节缓冲布局是按 `CheckRemoteDebuggerPresent` 当前返回结构构造的；若实际检查逻辑变化，可用原始查询覆盖调整。
 - d39 软件证明的包格式和签名已验证（P-384 SPKI + DER 签名，签名输入为 SHA-384 digest），但无法确认服务端是否会额外验证硬件背书/密钥注册；若严格校验硬件证明，服务端可能判定失败。可在对应字段把“用软件密钥生成 d39 硬件证明”切回原样。
 - 主进程 `hardwareKeyGetOrCreate/hardwareKeySign` hook 只拦截 alias 以 `umber-finch` 开头的调用；其它硬件密钥用途保持原样。
 - 第一次响应 `v` 不再被本插件过滤；如果之前版本在设置里留下过 `hideContext/hideAttestation`，新版本会忽略它们，不会再造成字段缺失。
 - 修改 `sync.r` 不会重算客户端的其它字段；如果服务端交叉校验外层 facts 与内层报告，仍可能看出差异。
-- 单项“随机”仍可能让不同字段不配套；需要自然结果时使用“生成随机配置”或少量“手动”值。
+- 单项“随机”仍可能让不同字段不配套；需要自然结果时使用“生成随机配置”或少量“手动”值。时区、locale、国家代码、首选语言与真实出口 IP/地区不一致时，字段之间或与网络出口的差异反而可能更显眼。
 - `net.fetch` hook 只解析 `init.body` 为字符串或 Buffer 的请求；若未来客户端改用 `Request`/流式正文，会直接放行。
 - 安装器重新构建后需要在插件目录里重新复制本插件并重启 Claude；`worker-hook` 需要在 Claude 启动时由主进程注入，不能对已经运行的 Claude 热加载。
 - 当前已在真实 Electron 主进程验证两个 hook 的安装，并在 Node 里验证了 `worker-hook` 对原生 addon 的补丁；尚未在 20.3155.1 的真实 1p 登录流程里端到端跑过一次完整检查。首次使用后看设置页的“worker 原生补丁”状态或 `plugin-host.log`。
