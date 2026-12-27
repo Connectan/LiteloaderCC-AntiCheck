@@ -22,7 +22,7 @@ const BUILTIN_KEY_HEX = '89908c13caebf57114fc8ce7b4462821854f10c2a8d5213b2037b73
 
 // Off until the user turns it on: a new installation reports the original values.
 function defaultSettings() {
-  return { enabled: false, antiBlock: false, rules: {}, rawRules: [] };
+  return { enabled: false, antiBlock: false, rules: {}, rawRules: [], preferences: catalog.normalizePreferences() };
 }
 
 function normalizeSettings(value) {
@@ -42,6 +42,7 @@ function normalizeSettings(value) {
     antiBlock: enabled,
     rules,
     rawRules: catalog.normalizeRawRules(src.rawRules),
+    preferences: catalog.normalizePreferences(src.preferences),
   };
 }
 
@@ -99,13 +100,14 @@ module.exports = function (ctx) {
   // without an explicit profile yet, create a fixed random profile once so
   // enabling the switch actually masks desktop fields as well as CLI reports.
   if (settings.enabled && Object.keys(settings.rules).length === 0) {
-    const generated = catalog.generateRandomProfileRules();
+    const generated = catalog.generateRandomProfileRules(settings.preferences);
     try {
       const saved = ctx.setSettings({
         enabled: true,
         antiBlock: true,
         rules: generated,
         rawRules: settings.rawRules,
+        preferences: settings.preferences,
       });
       settings = normalizeSettings(saved && typeof saved === 'object' ? saved : { ...settings, rules: generated });
     } catch (err) {
@@ -484,6 +486,7 @@ module.exports = function (ctx) {
       antiBlock: normalized.antiBlock,
       rules: normalized.rules,
       rawRules: normalized.rawRules,
+      preferences: normalized.preferences,
     });
     settings = normalizeSettings(saved && typeof saved === 'object' ? saved : normalized);
     writeRuntimeConfig();
@@ -506,6 +509,7 @@ module.exports = function (ctx) {
       antiBlock: settings.enabled,
       rules: settings.rules,
       rawRules: settings.rawRules,
+      preferences: settings.preferences,
       crypto,
       observed: observedState(),
       stats: {
@@ -628,7 +632,7 @@ module.exports = function (ctx) {
     if (!['enabled', 'antiBlock'].includes(name)) throw new Error('unknown flag: ' + name);
     const on = value === true;
     const next = { ...settings, enabled: on, antiBlock: on };
-    if (on && Object.keys(settings.rules).length === 0) next.rules = catalog.generateRandomProfileRules();
+    if (on && Object.keys(settings.rules).length === 0) next.rules = catalog.generateRandomProfileRules(settings.preferences);
     if (on && !cliItemIds.some((id) => Object.prototype.hasOwnProperty.call(next.rules || {}, id))) {
       next.rules = { ...(next.rules || {}) };
       for (const id of cliItemIds) next.rules[id] = { mode: 'fixed', value: 'true' };
@@ -659,7 +663,7 @@ module.exports = function (ctx) {
       ...settings,
       enabled: true,
       antiBlock: true,
-      rules: catalog.generateRandomProfileRules(),
+      rules: catalog.generateRandomProfileRules(settings.preferences),
     });
   });
   ctx.rpc.handle('applyRecommended', () => {
@@ -667,8 +671,13 @@ module.exports = function (ctx) {
       ...settings,
       enabled: true,
       antiBlock: true,
-      rules: catalog.generateRandomProfileRules(),
+      rules: catalog.generateRandomProfileRules(settings.preferences),
     });
+  });
+  ctx.rpc.handle('setPreference', (key, value) => {
+    if (!catalog.PREFERENCES[key]) throw new Error('unknown preference: ' + key);
+    const preferences = catalog.normalizePreferences({ ...(settings.preferences || {}), [key]: value });
+    return save({ ...settings, preferences });
   });
   ctx.rpc.handle('resetAll', () => save(defaultSettings()));
   ctx.rpc.handle('setRawRules', (list) => {

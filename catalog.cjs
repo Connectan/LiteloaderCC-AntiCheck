@@ -16,11 +16,30 @@ const upperUuid = () => uuid().toUpperCase();
 const hexBytes = (n) => crypto.randomBytes(n).toString('hex');
 const USER_NAMES = [
   'Alex', 'Michael', 'David', 'Kevin', 'Jason', 'Daniel', 'Eric', 'Steven',
-  'Andrew', 'Brian', 'Wei', 'Jiahao', 'Yiming', 'Haoran', 'Zihan', 'Xiaoming',
-  'Liwei', 'Chenyu', 'Wang', 'Zhang', 'Liu', 'Yang', 'Huang', 'Zhao',
-  'Wu', 'Zhou', 'Xu', 'Sun', 'Ma', 'Zhu', 'Hu', 'Guo', 'He', 'Lin',
+  'Andrew', 'Brian', 'James', 'Ryan', 'Matthew', 'Daniel', 'Oliver', 'Noah',
+  'Liam', 'Lucas', 'Ethan', 'Logan', 'Thomas', 'Henry', 'Leo', 'Oscar',
 ];
-const randomUserDataPath = () => `C:\\Users\\${pick(USER_NAMES)}\\AppData\\Roaming\\Claude`;
+const REGION_USER_NAMES = {
+  US: ['Alex', 'Michael', 'David', 'Kevin', 'Jason', 'Daniel', 'Eric', 'Steven', 'Andrew', 'Brian', 'Ryan', 'Tyler', 'Ethan', 'Noah', 'Logan', 'Jacob'],
+  CA: ['Liam', 'Noah', 'Ethan', 'Lucas', 'Owen', 'Nathan', 'Ryan', 'Caleb', 'Matthew', 'Daniel'],
+  GB: ['Oliver', 'Harry', 'Jack', 'George', 'Charlie', 'Thomas', 'Jacob', 'William', 'James', 'Henry'],
+  IE: ['Jack', 'James', 'Noah', 'Conor', 'Sean', 'Liam', 'Darragh', 'Cian', 'Oisin', 'Fionn'],
+  AU: ['Oliver', 'Jack', 'William', 'Noah', 'Thomas', 'Lucas', 'Henry', 'Ethan', 'Leo', 'Mason'],
+  NZ: ['Oliver', 'Jack', 'Noah', 'George', 'Charlie', 'Liam', 'Hunter', 'Leo', 'Lucas', 'Ethan'],
+  DE: ['Lukas', 'Felix', 'Jonas', 'Leon', 'Finn', 'Max', 'Paul', 'Tim', 'Jan', 'Moritz', 'Tobias', 'Niklas'],
+  FR: ['Louis', 'Hugo', 'Lucas', 'Theo', 'Antoine', 'Julien', 'Maxime', 'Arthur', 'Nathan', 'Tom'],
+  ES: ['Hugo', 'Mateo', 'Lucas', 'Leo', 'Daniel', 'Manuel', 'Pablo', 'Alvaro', 'Diego', 'Javier'],
+  IT: ['Leonardo', 'Francesco', 'Alessandro', 'Lorenzo', 'Matteo', 'Andrea', 'Gabriele', 'Marco', 'Davide', 'Luca'],
+  NL: ['Daan', 'Sem', 'Lucas', 'Levi', 'Finn', 'Milan', 'Luuk', 'Bram', 'Jesse', 'Sven'],
+  SE: ['William', 'Liam', 'Noah', 'Hugo', 'Elias', 'Oscar', 'Lucas', 'Adam', 'Axel', 'Leo'],
+  PL: ['Jakub', 'Antoni', 'Jan', 'Szymon', 'Franciszek', 'Filip', 'Mikolaj', 'Wojciech', 'Kacper', 'Piotr'],
+  DK: ['William', 'Noah', 'Oscar', 'Lucas', 'Malthe', 'Emil', 'Victor', 'Alfred', 'Elias', 'Magnus'],
+  NO: ['Jakob', 'Emil', 'Noah', 'Olav', 'Lucas', 'Isak', 'Filip', 'Sander', 'Henrik', 'Magnus'],
+  FI: ['Eino', 'Vaino', 'Onni', 'Leo', 'Elias', 'Oliver', 'Aatos', 'Oiva', 'Eemeli', 'Toivo'],
+  JP: ['Haruto', 'Yuto', 'Ren', 'Sota', 'Yuki', 'Kaito', 'Riku', 'Sora', 'Takumi', 'Daiki'],
+  KR: ['Minjun', 'Jihoon', 'Seojun', 'Doyun', 'Hyunwoo', 'Junseo', 'Jiwon', 'Taeyang', 'Sungmin', 'Jaewon'],
+};
+const randomUserDataPath = (name) => `C:\\Users\\${name || pick(USER_NAMES)}\\AppData\\Roaming\\Claude`;
 // Windows hardware-profile GUIDs are normally v1-style and commonly end with the
 // same machine node; a random v4 UUID is an easy synthetic tell.
 const randomHwProfileGuid = () =>
@@ -62,6 +81,48 @@ const DISPLAY_SETS = [
   ['1920x1080:60:100:e', '2560x1440:60:100:e'],
   ['2560x1440:60:100:e', '3840x2160:60:150:e'],
 ];
+// Preferences persisted in plugin settings and shown below the profile buttons.
+// The region option list deliberately contains no China-related region.
+const PREFERENCES = {
+  region: {
+    default: 'US',
+    options: [
+      { value: 'US', label: { zh: '美国', en: 'United States' } },
+      { value: 'GB', label: { zh: '英国', en: 'United Kingdom' } },
+      { value: 'CA', label: { zh: '加拿大', en: 'Canada' } },
+      { value: 'AU', label: { zh: '澳大利亚', en: 'Australia' } },
+      { value: 'DE', label: { zh: '德国', en: 'Germany' } },
+      { value: 'FR', label: { zh: '法国', en: 'France' } },
+      { value: 'JP', label: { zh: '日本', en: 'Japan' } },
+      { value: 'KR', label: { zh: '韩国', en: 'South Korea' } },
+    ],
+  },
+  hardware: {
+    default: 'balanced',
+    options: [
+      { value: 'balanced', label: { zh: '均衡', en: 'Balanced' } },
+      { value: 'entry', label: { zh: '入门', en: 'Entry' } },
+      { value: 'high', label: { zh: '高性能', en: 'High-end' } },
+    ],
+  },
+  display: {
+    default: 'auto',
+    options: [
+      { value: 'auto', label: { zh: '自动', en: 'Auto' } },
+      { value: 'single', label: { zh: '单屏', en: 'Single' } },
+      { value: 'dual', label: { zh: '双屏', en: 'Dual' } },
+    ],
+  },
+};
+function normalizePreferences(input) {
+  const src = input && typeof input === 'object' ? input : {};
+  const out = {};
+  for (const [key, def] of Object.entries(PREFERENCES)) {
+    const allowed = def.options.map((option) => option.value);
+    out[key] = allowed.includes(src[key]) ? src[key] : def.default;
+  }
+  return out;
+}
 const APP_VERSIONS = ['20.3155.1'];
 const IDLE_BUCKETS = [60, 600, 3600, 86400];
 function randomInputCounts() {
@@ -882,6 +943,7 @@ function matchesRawRule(rule, e) {
 function publicCatalog() {
   return {
     groups: GROUPS,
+    preferences: PREFERENCES,
     items: ITEMS.map((item) => ({
       id: item.id, layer: item.layer, group: item.group, kind: item.kind,
       title: item.title, description: item.description, placeholder: item.placeholder ?? '',
@@ -934,19 +996,33 @@ const OS_PROFILES = [
 // A coherent, stable "ordinary Windows desktop" profile. Values are picked
 // once when the user clicks generate-random-config and then stored as fixed
 // values; they do not change on every check.
-function generateRandomProfileRules() {
+function generateRandomProfileRules(inputPreferences) {
+  const preferences = normalizePreferences(inputPreferences);
   const profile = pick(OS_PROFILES);
-  const region = pick(REGION_PROFILES);
-  const displaySet = pick(DISPLAY_SETS);
-  const board = pick(hardware.MOTHERBOARDS);
+  const regionPool = REGION_PROFILES.filter((entry) => entry.country === preferences.region);
+  const region = pick(regionPool.length ? regionPool : REGION_PROFILES.filter((entry) => entry.country === 'US'));
+  const displayPool = preferences.display === 'single'
+    ? DISPLAY_SETS.filter((set) => set.length === 1)
+    : preferences.display === 'dual'
+      ? DISPLAY_SETS.filter((set) => set.length > 1)
+      : DISPLAY_SETS;
+  const displaySet = pick(displayPool.length ? displayPool : DISPLAY_SETS);
+  let boardPool = hardware.MOTHERBOARDS;
+  if (preferences.hardware === 'entry') boardPool = boardPool.filter((entry) => entry.tier === 'low');
+  else if (preferences.hardware === 'high') boardPool = boardPool.filter((entry) => entry.tier === 'high');
+  const board = pick(boardPool.length ? boardPool : hardware.MOTHERBOARDS);
   const socketCpus = hardware.CPUS.filter((entry) => entry.socket === board.socket);
   let cpuPool = socketCpus;
-  if (board.tier === 'high') cpuPool = socketCpus.filter((entry) => entry.tier !== 'low');
+  if (preferences.hardware === 'entry') cpuPool = socketCpus.filter((entry) => entry.tier !== 'high');
+  else if (preferences.hardware === 'high') cpuPool = socketCpus.filter((entry) => entry.tier === 'high');
+  else if (board.tier === 'high') cpuPool = socketCpus.filter((entry) => entry.tier !== 'low');
   else if (board.tier === 'low') cpuPool = socketCpus.filter((entry) => entry.tier !== 'high');
   if (!cpuPool.length) cpuPool = socketCpus.length ? socketCpus : hardware.CPUS;
   const cpu = pick(cpuPool);
   let gpuPool = hardware.GPUS;
-  if (cpu.tier === 'low') gpuPool = hardware.GPUS.filter((entry) => entry.tier !== 'high');
+  if (preferences.hardware === 'entry') gpuPool = hardware.GPUS.filter((entry) => entry.tier !== 'high');
+  else if (preferences.hardware === 'high') gpuPool = hardware.GPUS.filter((entry) => entry.tier === 'high');
+  else if (cpu.tier === 'low') gpuPool = hardware.GPUS.filter((entry) => entry.tier !== 'high');
   else if (cpu.tier === 'high') gpuPool = hardware.GPUS.filter((entry) => entry.tier !== 'low');
   const gpu = pick(gpuPool.length ? gpuPool : hardware.GPUS);
   const gpuDrivers = hardware.GPU_DRIVERS[gpu.driverGroup || gpu.vendor] || hardware.GPU_DRIVERS.nvidia;
@@ -1042,7 +1118,7 @@ function generateRandomProfileRules() {
     'given.d129': 2,
     'given.k': crypto.randomBytes(16).toString('hex'),
     'given.d130': false,
-    'given.a': randomUserDataPath(),
+    'given.a': randomUserDataPath(pick(REGION_USER_NAMES[region.country] || USER_NAMES)),
     'given.b': 'DIRECT',
     'given.d222': false,
     'given.d223': crypto.randomBytes(96).toString('base64url'),
@@ -1078,7 +1154,7 @@ function rawTemplate() {
 }
 
 module.exports = {
-  ITEMS, GROUPS, BY_ID, VM_QUERIES, REGION_PROFILES, DISPLAY_SETS,
+  ITEMS, GROUPS, BY_ID, VM_QUERIES, REGION_PROFILES, REGION_USER_NAMES, DISPLAY_SETS, PREFERENCES, normalizePreferences,
   normalizeRule, normalizeRawRules, parseValue, valueToText, randomValue,
   resolveItemValue, resolveGivenValue, findInnerItem, valueFromAsk, encodeRawRule, matchesRawRule, publicCatalog, applyFacts,
   generateRandomProfileRules, recommendedRules, rawTemplate,

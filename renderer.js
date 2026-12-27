@@ -17,6 +17,13 @@
       enableHint: 'One master switch for desktop device-check mocking and Claude Code CLI telemetry rewriting. Off passes everything through.',
       randomConfig: 'Generate random profile',
       randomConfigHint: 'Generates a coherent ordinary-desktop profile and stores it as fixed values, and enables the two filters. Clicking again generates another profile; values do not change between checks.',
+      regionPref: 'Region preference',
+      regionPrefHint: 'Generates matching locale, country code, time zone and language list for the chosen region.',
+      hardwarePref: 'Hardware tier',
+      hardwarePrefHint: 'Controls the performance tier of CPU, motherboard, GPU, memory and disk in the random profile.',
+      displayPref: 'Display layout',
+      displayPrefHint: 'Controls how many displays the random profile reports.',
+      prefNote: 'Preferences apply the next time you click Generate random profile; existing fixed fields are not rewritten automatically.',
       resetAll: 'Reset to passthrough',
       profileTitle: 'Profile',
       generated: 'Generated and saved a new profile',
@@ -84,6 +91,13 @@
       enableHint: '同时控制桌面设备检查 mock 和 Claude Code CLI 上报改写；关闭时全部透传。',
       randomConfig: '生成随机配置',
       randomConfigHint: '随机生成一套相互搭配的普通桌面环境并固定下来，同时打开两个过滤开关。再次点击会换一套；生成后每次检查不会变化。',
+      regionPref: '地区偏好',
+      regionPrefHint: '生成随机配置时按所选地区生成一致的 locale、国家代码、时区和首选语言列表。',
+      hardwarePref: '硬件档位',
+      hardwarePrefHint: '控制随机配置里 CPU、主板、显卡、内存和硬盘的性能档位。',
+      displayPref: '显示器布局',
+      displayPrefHint: '控制随机配置生成的显示器数量（单屏或双屏）。',
+      prefNote: '偏好只影响之后点击「生成随机配置」的结果，不会自动改写当前已经固定的字段。',
       resetAll: '全部恢复原样',
       profileTitle: '配置方案',
       generated: '已生成并保存新的配置',
@@ -151,6 +165,13 @@
       enableHint: '同時控制桌面裝置檢查 mock 和 Claude Code CLI 上報改寫；關閉時全部透傳。',
       randomConfig: '產生隨機設定',
       randomConfigHint: '隨機產生一套相互搭配的普通桌面環境並固定下來，同時開啟兩個過濾開關。再次點擊會換一套；產生後每次檢查不會變化。',
+      regionPref: '地區偏好',
+      regionPrefHint: '產生隨機設定時按所選地區產生一致的 locale、國家代碼、時區和首選語言列表。',
+      hardwarePref: '硬體檔位',
+      hardwarePrefHint: '控制隨機設定裡 CPU、主機板、顯示卡、記憶體和硬碟的效能檔位。',
+      displayPref: '顯示器布局',
+      displayPrefHint: '控制隨機設定產生的顯示器數量（單螢幕或雙螢幕）。',
+      prefNote: '偏好只影響之後點擊「產生隨機設定」的結果，不會自動改寫目前已經固定的欄位。',
       resetAll: '全部恢復原樣',
       profileTitle: '設定方案',
       generated: '已產生並儲存新的設定',
@@ -432,9 +453,62 @@
         node.style.cssText = 'justify-content:center;min-height:36px;padding:8px 16px;font-weight:600;';
         return node;
       };
-      const profileCard = HTML('div', {
-        class: 'llcc-card',
-        style: 'flex-wrap:wrap;align-items:center;gap:14px 20px;padding:18px;border-color:color-mix(in srgb,#d97757 45%,transparent);background:color-mix(in srgb,#d97757 9%,transparent);',
+      const preferenceHost = HTML('div', {
+        style: 'display:flex;flex-direction:column;gap:10px;width:100%;',
+      });
+      const refreshPreferences = () => {
+        const defs = catalog.preferences || {};
+        const prefs = state.preferences || {};
+        const rows = [];
+        for (const key of ['region', 'hardware', 'display']) {
+          const def = defs[key];
+          if (!def || !Array.isArray(def.options)) continue;
+          const current = prefs[key] !== undefined ? prefs[key] : def.default;
+          const title = text[key + 'Pref'] || key;
+          const hint = text[key + 'PrefHint'] || '';
+          const options = def.options.map((opt) => {
+            const active = opt.value === current;
+            const button = HTML('button', {
+              type: 'button',
+              'aria-pressed': active ? 'true' : 'false',
+              title: localize(opt.label),
+              style: 'font:inherit;min-height:28px;padding:4px 11px;border-radius:999px;cursor:pointer;line-height:18px;font-size:12px;white-space:nowrap;' +
+                (active
+                  ? 'border:1px solid var(--cds-fill-accent,#c96442);background:color-mix(in srgb,var(--cds-fill-accent,#c96442) 16%, transparent);color:var(--cds-text-primary,#111);font-weight:600;'
+                  : 'border:1px solid color-mix(in srgb,currentColor 22%, transparent);background:transparent;color:var(--cds-text-secondary,#666);font-weight:500;'),
+            }, localize(opt.label));
+            button.addEventListener('click', async () => {
+              if (active) return;
+              try {
+                state = await claudePlugins.invoke(PLUGIN_ID, 'setPreference', key, opt.value);
+                draw();
+              } catch (err) {
+                profileResult.textContent = '✕ ' + (err && err.message ? err.message : err);
+                clearTimeout(resultTimer);
+                resultTimer = setTimeout(() => { profileResult.textContent = ''; }, 4000);
+              }
+            });
+            return button;
+          });
+          rows.push(HTML('div', {
+            style: 'display:flex;align-items:center;justify-content:space-between;gap:12px 18px;flex-wrap:wrap;width:100%;',
+          },
+            HTML('div', { style: 'display:flex;flex-direction:column;gap:2px;flex:1 1 220px;min-width:0;' },
+              HTML('span', { style: 'font-size:13px;line-height:18px;font-weight:600;', text: title }),
+              hint ? HTML('span', { class: 'llcc-muted', style: 'font-size:12px;line-height:18px;', text: hint }) : null),
+            HTML('div', {
+              role: 'group',
+              'aria-label': title,
+              style: 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;',
+            }, ...options)));
+        }
+        rows.push(HTML('span', {
+          class: 'llcc-muted', style: 'font-size:11px;line-height:16px;', text: text.prefNote,
+        }));
+        preferenceHost.replaceChildren(...rows);
+      };
+      const profileTop = HTML('div', {
+        style: 'display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;width:100%;',
       },
         HTML('div', { style: 'display:flex;flex-direction:column;gap:4px;flex:1 1 260px;min-width:0;' },
           HTML('h3', { style: 'margin:0;font-size:16px;line-height:22px;font-weight:700;', text: text.profileTitle }),
@@ -443,6 +517,14 @@
         HTML('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;' },
           profileButton(text.randomConfig, 'generateRandomProfile', text.generated, { primary: true }),
           profileButton(text.resetAll, 'resetAll', text.restored)));
+      const profileCard = HTML('div', {
+        class: 'llcc-card',
+        style: 'flex-direction:column;align-items:stretch;gap:14px;padding:18px;border-color:color-mix(in srgb,#d97757 45%,transparent);background:color-mix(in srgb,#d97757 9%,transparent);',
+      },
+        profileTop,
+        HTML('div', {
+          style: 'display:flex;flex-direction:column;gap:10px;width:100%;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 12%, transparent);',
+        }, preferenceHost));
 
       let statusNode = null;
       let rawArea = null;
@@ -533,6 +615,7 @@
         sections = [];
         headings = [];
         const add = (node) => next.append(node);
+        refreshPreferences();
         add(profileCard);
         statusNode = header();
         add(statusNode);
@@ -709,7 +792,7 @@
       // Follow the main process while the page is shown. The rows are only drawn
       // again when that cannot interrupt someone who is editing them.
       const statusOf = (s) => JSON.stringify([s.crypto, s.stats, s.rules]);
-      const rowsOf = (s) => JSON.stringify([s.observed, s.rules, s.rawRules, s.antiBlock]);
+      const rowsOf = (s) => JSON.stringify([s.observed, s.rules, s.rawRules, s.antiBlock, s.preferences]);
       let reading = false;
       const timer = setInterval(async () => {
         if (reading || document.visibilityState !== 'visible') return;
