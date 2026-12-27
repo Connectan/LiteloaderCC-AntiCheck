@@ -44,7 +44,7 @@ function normalizeSettings(value) {
   const enabled = src.antiBlock !== undefined ? src.antiBlock === true : src.enabled === true;
   if (enabled) {
     for (const item of catalog.ITEMS) {
-      if (item.extraQuery && !Object.prototype.hasOwnProperty.call(rules, item.id)) {
+      if (item.extraQuery && item.natural && !Object.prototype.hasOwnProperty.call(rules, item.id)) {
         rules[item.id] = { mode: 'fixed', value: '' };
       }
     }

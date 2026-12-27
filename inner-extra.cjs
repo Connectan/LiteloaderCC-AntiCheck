@@ -1,4 +1,5 @@
 'use strict';
+const { encoders: NATURAL } = require('./inner-natural.cjs');
 // Supplemental catalog entries for the remaining known umber-finch native queries.
 // Only query strings, response shapes and synthetic defaults live here; no captured host values.
 function encodeExtra(spec, value) {
@@ -133,12 +134,26 @@ const SPECS = [
   { id: "inner.extra.e682984b1c", query: "f|iphlpapi|GetExtendedTcpTable|b8,b0,0,2,0,0|16392|16384", spec: {"kind": "zero", "len": 16408}, group: "inner.extra.network", title: {"zh": "补充：iphlpapi!GetExtendedTcpTable(b8,b0,0,2,0,0)", "en": "Extra: iphlpapi!GetExtendedTcpTable(b8,b0,0,2,0,0)"}, description: {"zh": "原生查询：f|iphlpapi|GetExtendedTcpTable|b8,b0,0,2,0,0|16392|16384；Default: all-zero 16408-byte response. Enter hex to override.", "en": "Native query: f|iphlpapi|GetExtendedTcpTable|b8,b0,0,2,0,0|16392|16384; Default: all-zero 16408-byte response. Enter hex to override."} },
   { id: "inner.extra.958998b911", query: "v|HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString", spec: {"kind": "utf16z", "value": "Intel(R) Core(TM) i7-12700K"}, group: "inner.extra.hardware", title: {"zh": "补充：Registry value: ProcessorNameString @ 0", "en": "Extra: Registry value: ProcessorNameString @ 0"}, description: {"zh": "原生查询：v|HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString；Default: UTF-16 string 'Intel(R) Core(TM) i7-12700K'. Enter text to override.", "en": "Native query: v|HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0|ProcessorNameString; Default: UTF-16 string 'Intel(R) Core(TM) i7-12700K'. Enter text to override."} },
 ];
-const ITEMS = SPECS.map((entry) => ({
-  id: entry.id, layer: 'inner', group: entry.group, kind: 'string',
-  query: entry.query, extraQuery: true,
-  title: entry.title, description: entry.description,
-  placeholder: entry.spec.kind === 'null' ? 'null / hex override' : entry.spec.kind === 'zero' ? ('zero ' + entry.spec.len + ' B / hex override') : (entry.spec.kind === 'dword' ? String(entry.spec.value || 0) : (entry.spec.value || 'empty UTF-16 string')),
-  random: () => '',
-  encode: (value) => encodeExtra(entry.spec, value),
-}));
+const ITEMS = SPECS.map((entry) => {
+  const naturalFn = NATURAL[entry.query];
+  const natural = typeof naturalFn === 'function';
+  return {
+    id: entry.id, layer: 'inner', group: entry.group, kind: 'string',
+    query: entry.query, extraQuery: true,
+    title: entry.title,
+    description: {
+      zh: '原生查询：' + entry.query + (natural ? '；默认使用自然合成值，可填 hex/文本覆盖。' : '；默认原样透传，可填 hex/文本覆盖。'),
+      en: 'Native query: ' + entry.query + (natural ? '; natural synthetic default, override with hex/text.' : '; passthrough by default, override with hex/text.'),
+    },
+    placeholder: natural ? 'natural / hex override' : 'passthrough / hex override',
+    natural,
+    random: () => '',
+    encode: (value, query, context) => {
+      if (value !== undefined && value !== null && String(value).trim() !== '') return encodeExtra(entry.spec, value);
+      if (!naturalFn) return null;
+      const out = naturalFn(context || {});
+      return out === undefined ? null : out;
+    },
+  };
+});
 module.exports = { ITEMS };

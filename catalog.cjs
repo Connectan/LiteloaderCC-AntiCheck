@@ -873,7 +873,7 @@ function normalizeRawRules(list) {
 function randomValue(item) {
   try { return typeof item.random === 'function' ? item.random() : ''; } catch { return ''; }
 }
-function resolveItemValue(item, rule, query) {
+function resolveItemValue(item, rule, query, context) {
   if (item.layer === 'outer') {
     if (!rule || rule.mode === 'pass') return undefined;
     if (rule.mode === 'random') return randomValue(item);
@@ -881,7 +881,7 @@ function resolveItemValue(item, rule, query) {
   }
   if (!rule || rule.mode === 'pass') return undefined;
   const value = rule.mode === 'random' ? randomValue(item) : parseValue(item, rule.value);
-  if (typeof item.encode === 'function') return item.encode(value, query);
+  if (typeof item.encode === 'function') return item.encode(value, query, context);
   switch (item.encoding) {
     case 'utf16z': return utf16z(value);
     case 'dword': return dword(value);
@@ -1139,7 +1139,7 @@ function generateRandomProfileRules(inputPreferences) {
   for (const item of ITEMS) {
     if (Object.prototype.hasOwnProperty.call(values, item.id)) {
       rules[item.id] = { mode: 'fixed', value: valueToText(item, values[item.id]) };
-    } else if (item.extraQuery) {
+    } else if (item.extraQuery && item.natural) {
       rules[item.id] = { mode: 'fixed', value: '' };
     }
   }

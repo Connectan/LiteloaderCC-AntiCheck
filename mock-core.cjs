@@ -42,7 +42,7 @@ function resolveAsk(config, e, t) {
   const rule = catalog.normalizeRule(rules[item.id]);
   if (rule.mode === 'pass') return null;
   try {
-    return { matched: true, value: catalog.resolveItemValue(item, rule, e), via: item.id };
+    return { matched: true, value: catalog.resolveItemValue(item, rule, e, rules), via: item.id };
   } catch (err) {
     return { matched: false, error: err };
   }
@@ -167,7 +167,7 @@ function wrapAsk(originalAsk, configPath, log = () => {}) {
       if (item && config && config.enabled !== false) {
         const rules = config.rules && typeof config.rules === 'object' ? config.rules : {};
         rule = catalog.normalizeRule(rules[item.id]);
-        if (rule.mode !== 'pass') return catalog.resolveItemValue(item, rule, e);
+        if (rule.mode !== 'pass') return catalog.resolveItemValue(item, rule, e, config.rules || {});
       }
     } catch (err) {
       log('mock error: ' + (err && err.message ? err.message : String(err)));
