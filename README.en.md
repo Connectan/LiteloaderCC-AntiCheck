@@ -58,6 +58,8 @@ That's why I wrote **anti-check** for [LiteLoaderCC](https://github.com/LiteLoad
 
 Time zone, locale, country code, preferred languages, display list, idle bucket, app version, and startup time are now customizable fields too: keep the original value, fix a custom value, or generate a random one. Below the profile actions you can choose a **region preference** (United States by default, plus United Kingdom, Canada, Australia, Germany, France, Japan, and South Korea), a **hardware tier** (Balanced / Entry / High-end), and a **display layout** (Auto / Single / Dual); Generate random profile uses these preferences to produce matching fields. The random profile pool never generates China-related time zones, locales, or country codes (such as `zh-CN`, `Asia/Shanghai`, `CN`, `HK`, `MO`, `TW`); fixed custom values are not restricted by that pool. Keep time zone, language, and country aligned with your actual egress region, otherwise the mismatch between fields or with the network exit can stand out even more.
 
+For the inner umber-finch module, beyond the original 29 detailed fields, the other 110 known native queries now also have built-in hooks: they default to safe zero or null responses and can be overridden per query with hex/text in the panel. `d224` keeps the real Claude version by default. CLI rewriting never changes `device_id`, `rh`, `session_id`, or `account_uuid`; it only adjusts the process profile, env, tengu_init, CLI flags, permission fields, and path user names.
+
 ## Evidence
 
 ![One captured response requested 26 checks. A separate offline run made 153 local queries and produced 136 report fields.](docs/images/intro-evidence.en.svg)

@@ -2,8 +2,9 @@
 // CLI request transformer loaded by network-inspector's Claude Code proxy.
 // It is controlled by the same antiBlock master flag as the desktop hooks:
 //   anti-check-runtime.json: { enabled, antiBlock, hostPid, rules, rawRules }
-// It rewrites only telemetry/identifier fields, leaving conversation content,
-// model settings, system prompts and tools untouched.
+// It rewrites only selected telemetry profile fields, leaving conversation
+// content, model settings, system prompts, tools, device_id, rh, session_id
+// and account_uuid untouched so session/account linkage stays consistent.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -202,8 +203,6 @@ function transformMetadataTree(obj, profile, eventName, eventIndex, flags, depth
       if (flags.permissions && (key === 'permissionMode' || key === 'permission_mode')) obj[key] = 'default';
       continue;
     }
-    if (flags.deviceId && key === 'rh') { obj[key] = profile.rh; continue; }
-    if (flags.deviceId && key === 'device_id') { obj[key] = profile.deviceId; continue; }
     if (flags.permissions && (key === 'permissionMode' || key === 'permission_mode')) { obj[key] = 'default'; continue; }
     if (flags.paths) obj[key] = sanitizeString(value);
   }
@@ -230,8 +229,6 @@ function decodeMetadata(raw) {
 function transformEvent(event, profile, eventIndex, flags) {
   const d = event && event.event_data;
   if (!d || typeof d !== 'object') return;
-  if (flags.deviceId && typeof d.device_id === 'string') d.device_id = profile.deviceId;
-  if (flags.deviceId && typeof d.rh === 'string') d.rh = profile.rh;
   if (flags.process && d.process) d.process = transformProcess(d.process, profile, eventIndex, flags);
   if (flags.env && d.env) transformEnv(d.env, flags);
   if (d.additional_metadata) {
@@ -287,18 +284,6 @@ function transformMessages(body, headers, profile, flags) {
   let bodyChanged = false;
   let nextHeaders = headers;
   let headerChanged = false;
-  if (data.metadata && typeof data.metadata === 'object' && typeof data.metadata.user_id === 'string') {
-    try {
-      const uid = JSON.parse(data.metadata.user_id);
-      if (uid && typeof uid === 'object') {
-        if (flags.deviceId && typeof uid.device_id === 'string') {
-          uid.device_id = profile.deviceId;
-          data.metadata.user_id = JSON.stringify(uid);
-          bodyChanged = true;
-        }
-      }
-    } catch {}
-  }
   if (flags.arch) {
     const currentArch = getHeader(headers, 'x-stainless-arch');
     if (currentArch && currentArch !== flags.arch) {
@@ -326,7 +311,6 @@ function transformRequest({ url, method, headers, body }) {
   const memory = Number.parseInt(ruleValue('fact.d7') || '', 10);
   const memoryMB = Number.isFinite(memory) && memory > 0 ? memory : null;
   const flags = {
-    deviceId: switchEnabled(cfg, 'cli.rewriteDeviceId'),
     process: switchEnabled(cfg, 'cli.rewriteProcess'),
     env: switchEnabled(cfg, 'cli.rewriteEnv'),
     init: switchEnabled(cfg, 'cli.rewriteInit'),

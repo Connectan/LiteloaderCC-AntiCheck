@@ -36,7 +36,19 @@ function normalizeSettings(value) {
       if (rule.mode !== 'pass' || item.layer === 'cli') rules[id] = rule;
     }
   }
+  // Older generated profiles pinned d224 to a synthetic version. Keep the
+  // real app.getVersion() value now unless the user explicitly changed it.
+  if (rules['fact.d224'] && rules['fact.d224'].mode === 'fixed' && rules['fact.d224'].value === '20.3155.1') {
+    delete rules['fact.d224'];
+  }
   const enabled = src.antiBlock !== undefined ? src.antiBlock === true : src.enabled === true;
+  if (enabled) {
+    for (const item of catalog.ITEMS) {
+      if (item.extraQuery && !Object.prototype.hasOwnProperty.call(rules, item.id)) {
+        rules[item.id] = { mode: 'fixed', value: '' };
+      }
+    }
+  }
   return {
     enabled,
     antiBlock: enabled,

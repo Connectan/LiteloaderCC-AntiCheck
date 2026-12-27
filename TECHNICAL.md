@@ -23,7 +23,7 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 
 - 面板分成两个一级区块：**桌面端设备检查** 和 **Claude Code CLI**。桌面端内部再把 **Umber Finch 模块**（内层 given、内层原生查询、高级原始覆盖）单独标出，外层 facts 放在它前面；两边字段不会混在一起。
 - **启用 Anti-block（桌面端 + CLI）**：总开关，新安装时默认关闭，同时控制桌面 device-check hook 和 Claude Code CLI 上报改写；关闭时全部透传。打开且尚无规则时会自动生成一套固定随机配置，避免只切开关却没有实际屏蔽桌面字段。
-- **生成随机配置**：从相互配套的普通桌面环境中随机生成一套（CPU/内存/主板/BIOS/GPU/Windows 版本构建号相互配套；显示器 `d11`、locale `d18`、国家代码 `d19`、首选语言 `d20`、时区 `d21` 取自同一套地区预设；空闲分档 `d23`、应用版本 `d224`、构建年龄 `d225`、启动耗时 `d226` 一并固定），把 GUID、安装时间等身份字段固定下来；**开机分钟数 fact.d13、BootId 保持“原样”透传**（随真实时间/重启自然变化），5 秒键鼠输入计数 `d176/d177` 使用每次请求重新采样的随机模式，避免固定值暴露合成痕迹；同时给内层 given 设置安全默认（d10=false、d25=000、d28=false、d31=dpapi、d129=2 + 随机 k、d130=false、a=按地区挑选的自然用户名路径、b=DIRECT），并开启 d39 软件证明。固定字段生成后每次检查不会变化；再次点击会换一套。**全部恢复原样**会清空规则并关闭 Anti-block。随机配置下方有三个持久化偏好（默认 `US / balanced / auto`）：**地区偏好**（`region`: US、GB、CA、AU、DE、FR、JP、KR，决定地区预设池）、**硬件档位**（`hardware`: balanced、entry、high，约束主板/CPU/GPU 档位；均衡沿用原规则）、**显示器布局**（`display`: auto、single、dual，约束 `d11` 的单屏/双屏预设）。地区随机池不包含中国大陆及港澳台相关的 locale、国家代码、时区与用户名池（如 `zh-CN`、`CN`、`HK`、`MO`、`TW`、`Asia/Shanghai`、`Asia/Hong_Kong`、`Asia/Taipei` 等）；固定值仍可手动输入任意值，但时区/语言/国家建议与实际出口地区保持一致。
+- **生成随机配置**：从相互配套的普通桌面环境中随机生成一套（CPU/内存/主板/BIOS/GPU/Windows 版本构建号相互配套；显示器 `d11`、locale `d18`、国家代码 `d19`、首选语言 `d20`、时区 `d21` 取自同一套地区预设；空闲分档 `d23`、构建年龄 `d225`、启动耗时 `d226` 一并固定；**应用版本 `d224` 保持原样，使用真实 Claude 版本**），把 GUID、安装时间等身份字段固定下来；**开机分钟数 fact.d13、BootId 保持“原样”透传**（随真实时间/重启自然变化），5 秒键鼠输入计数 `d176/d177` 使用每次请求重新采样的随机模式，避免固定值暴露合成痕迹；同时给内层 given 设置安全默认（d10=false、d25=000、d28=false、d31=dpapi、d129=2 + 随机 k、d130=false、a=按地区挑选的自然用户名路径、b=DIRECT），并开启 d39 软件证明。固定字段生成后每次检查不会变化；再次点击会换一套。**全部恢复原样**会清空规则并关闭 Anti-block。随机配置下方有三个持久化偏好（默认 `US / balanced / auto`）：**地区偏好**（`region`: US、GB、CA、AU、DE、FR、JP、KR，决定地区预设池）、**硬件档位**（`hardware`: balanced、entry、high，约束主板/CPU/GPU 档位；均衡沿用原规则）、**显示器布局**（`display`: auto、single、dual，约束 `d11` 的单屏/双屏预设）。地区随机池不包含中国大陆及港澳台相关的 locale、国家代码、时区与用户名池（如 `zh-CN`、`CN`、`HK`、`MO`、`TW`、`Asia/Shanghai`、`Asia/Hong_Kong`、`Asia/Taipei` 等）；固定值仍可手动输入任意值，但时区/语言/国家建议与实际出口地区保持一致。其余 110 条内层补充查询默认固定为空字符串（编码器按各自 schema 返回零值/null）。
 - **真实硬件候选表**：`hardware-data.cjs` 收录 247 个常见桌面 CPU（过滤了低功耗 T 系列、嵌入式 B/E/GE 型号和插槽不匹配的 HEDT X/XE 型号）、409 块真实主板（带 socket 和主板 tier，MSI 只保留 `MS-7xxx` SMBIOS 型号）、99 个现代桌面独立 GPU（真实 PCI vendor:device ID，带 tier 和驱动分组）和 11 档 4 GB 倍数内存容量（8~256 GB）；CPU 与主板按 socket+定位匹配，GPU 与驱动分组严格匹配（RTX 50 只配 572.16+，Arc B 只配新驱动），内存和硬盘容量按 CPU 定位与主板平台上限约束。数据来源见文件头注释：Wikipedia 的 AMD Ryzen / Intel Core desktop 列表、Pangoly 主板库和 pciutils 的 `pci.ids`。
 - **面板头部状态**：显示解密状态（完整载荷已解密 / 等待密钥 / 密钥不匹配 / 未找到载荷）、Claude 版本与载荷信息、三个 hook 状态（✓ / ✕ / … 图标）、外层改写/启用规则计数，以及 32 字节密钥（HEX + base64url，可复制）。加密文件含多个互斥候选块，只需解密一个块就已还原完整载荷；面板会显示“命中候选块 2/4”。
 - **默认值取向**：生成随机配置时，对隐蔽不利的项取 false/干净值（远程调试器、Wine、VM 特征、Defender 被动/关闭、hosts 改写、DevTools、非默认 userData、非公共 TLS 根、代理等为 false/干净）；单项“随机”的安全相关默认值也改为 false/正常。
@@ -58,16 +58,16 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 - **调试/兼容层**：`CheckRemoteDebuggerPresent`、`ntdll!wine_get_version`。
 - **hosts 改写**：覆盖 `K|SystemRoot/System32/drivers/etc/hosts|...` 返回的匹配行；空字符串表示没有改写。
 - **given 上下文**：`d10` GPU 加速禁用、`d25` DevTools/Inspector 三位状态、`d28` 非默认 userData、`d31` 安全存储后端、`d129` 本地随机值状态、`k` 16 字节本地随机值、`d130` 非公共 TLS 根、`d176/d177` 输入计数（随机配置下每次请求重新采样）、`a` userData 路径（自然用户名）、`b` 代理字符串、`d222` `--startup` 启动、`d223` macOS DeviceCheck 令牌（仅 macOS 发送）、`d39` 软件 P-384 硬件证明。任务消息拦截器会保留第一次响应 `v` 列表，只替换 worker 实际收到的 given 值。
+- **补充内层查询（`inner-extra.cjs`）**：其余 110 条已知 `umberFinchAsk` 查询已全部纳入内置 hook（合计 153 条已知查询），按 `inner.extra.hardware / security / network / system / other` 分组。默认响应为对应长度的全零 Buffer、`null`（不存在）或简单的安全字符串/DWORD；注册表值、TPM、固件表、显示设备、网络表、WTS 会话、进程/模块等均可逐项在面板里填 hex/文本覆盖。复杂二进制结构默认零值可能让 wasm 省略部分报告字段；需要完整自然结构时用该项的 hex 覆盖或原始查询覆盖。
 
-更复杂的原生返回（模块枚举、固件表、TCP 表、Token 组成员、单字母命令等）没有内置字段，可用“原始查询覆盖”按实际返回格式写十六进制/Base64。TCP 监听端口类代理检测（`GetExtendedTcpTable`）目前仍不在内置字段中；given 中的 `b` 代理字符串已内置为可替换项。
+更复杂的原生返回可按查询项或“原始查询覆盖”进一步定制（原始规则优先于内置字段）。`given.b` 代理字符串也已内置为可替换项。
 
 ## CLI 上报改写
 
 `anti-check` 提供 `cli-transform.cjs`，由同级 `network-inspector` 的 Claude Code 代理在请求转发前调用。它读取同一份 `anti-check-runtime.json`，只有当 `antiBlock` 为 true 且 `hostPid` 等于当前 Electron 主进程 PID 时才生效，避免插件禁用后残留配置误触发。
 
-设置页的 **Claude Code CLI** 区块有以下开关（随机配置会全部固定为 true；设为“原样”会写入显式 pass 规则，关闭对应改写）：
+设置页的 **Claude Code CLI** 区块有以下开关（随机配置会全部固定为 true；设为“原样”会写入显式 pass 规则，关闭对应改写）。`device_id`、`rh`、`session_id` 和 `account_uuid` 与登录/会话关联强绑定，**任何开关都不会改写它们**：
 
-- `cli.rewriteDeviceId`：替换遥测和 `/v1/messages` 中的 `device_id` / `rh`
 - `cli.rewriteProcess`：合成 `process` 内存/CPU 画像
 - `cli.rewriteEnv`：归一化 `env` 里的 CI/远程/特殊环境标志
 - `cli.rewriteInit`：归一化 `tengu_init` 仓库/权限/MCP 画像
@@ -76,24 +76,23 @@ LiteLoaderCC 独立插件（仓库 `LiteLoaderCC/LiteloaderCC-AntiCheck`）。�
 - `cli.redactPaths`：替换 metadata/路径里的用户名
 
 - **`POST /api/event_logging/v2/batch`**：
-  - `device_id` 统一替换成持久化假 64 位 hex；`rh` 替换成假 16 位 hex。
-  - `session_id`、`event_id`、`cc_prompt_id`、`queryChainId`、`user_message_uuid`、`tool_use_id` 以及各种内容/工具哈希保留原值：它们是正常的会话/请求关联 ID，不是设备指纹，改动反而会造成与对话内容或服务端日志不一致。
+- `device_id`、`rh`、`session_id`、`account_uuid`、`event_id`、`cc_prompt_id`、`queryChainId`、`user_message_uuid`、`tool_use_id` 以及各种内容/工具哈希全部保留原值：它们与登录态、会话或请求关联强绑定，改动反而会造成不一致。
   - `process`（base64 内存/CPU JSON）替换成合理的合成数值。
   - `env` 中 `is_ci / is_claubbit / is_github_action / is_claude_code_action / is_claude_code_remote / is_conductor / is_local_agent_mode` 归零。
-  - `additional_metadata` 递归改写 `device_id/rh`、权限字段以及路径里的用户名；会话/请求关联 ID 和内容哈希保持原样。
+  - `additional_metadata` 递归改写权限字段以及路径里的用户名；`device_id/rh`、会话/请求关联 ID 和内容哈希保持原样。
   - `tengu_init` 中仓库/权限/MCP 画像归一化为普通开发者形态（无 docker/secrets/private registry/移动项目等；GitHub remote；默认权限；0 MCP）。
   - `tengu_cli_flags` 归一化为无参数启动。
 - **`POST /v1/messages`**：
-  - 只替换 `metadata.user_id` 里的 `device_id`；`session_id`、请求头 `X-Claude-Code-Session-Id`、`account_uuid` 全部保留原值，保持正常的会话关联和登录态一致。
+- `metadata.user_id` 里的 `device_id`、`session_id`、请求头 `X-Claude-Code-Session-Id`、`account_uuid` 全部保留原值，保持正常的会话关联和登录态一致。
   - `messages`、`system`、`tools`、模型参数和正文完全不动。
-- **Profile**：假 `device_id/rh` 持久化在 `<pluginHome>/anti-check-cli-profile.json`（0600），保证跨请求稳定。
+- **Profile**：内部 HMAC 密钥和兼容字段保留在 `<pluginHome>/anti-check-cli-profile.json`（0600）；其中的 `device_id/rh` 不再用于改写请求。
 
 ### 与桌面端随机配置保持一致
 
 - 桌面端规则 `fact.d3` 固定为 `x64` / `arm64` 时，同步改写 CLI `env.arch` 和 `/v1/messages` 的 `X-Stainless-Arch`。
 - 桌面端规则 `fact.d7` 固定为 N MB 时，CLI `process.constrainedMemory` 同步为 `N * 1048576` 字节；`fact.d7` 为原样时保留真实 `constrainedMemory`。
 - 同一份 `anti-check-cli-profile.json` 同时用于：
-  - CLI 遥测 / `metadata.user_id` 的假 64 位 `device_id` 和假 16 位 `rh`
+- CLI 不改写 `device_id`、`rh`、`session_id`、`account_uuid`
   - 桌面端 `device_check_token` 请求头 `anthropic-device-id` 的假 UUID（由同一 profile secret 确定性派生）
 - 桌面随机配置里的 CPU/GPU/BIOS 等字段目前不出现在 CLI 遥测中；若未来 CLI 增加对应硬件字段，需要继续从同一套桌面规则映射。
 
@@ -140,7 +139,7 @@ await claudePlugins.invoke('anti-check', 'getStatus');
 - `anti-check-runtime.json.observed-inner.json`：worker 中通过原样放行的原生查询最近值。
 - `anti-check-runtime.json.observed-given.json`：worker 收到的原始 given 最近值。
 - `anti-check-runtime.json.status.json`：worker 原生补丁状态。
-- `anti-check-cli-profile.json`：CLI 假设备 ID、rh 和 HMAC 密钥。
+- `anti-check-cli-profile.json`：CLI 内部 HMAC 密钥及兼容字段。
 
 ## 实现
 

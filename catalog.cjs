@@ -5,6 +5,7 @@
 // - inner items override matching `umberFinchAsk` queries in the heavy-work worker.
 const crypto = require('node:crypto');
 const hardware = require('./hardware-data.cjs');
+const extraInner = require('./inner-extra.cjs');
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const int = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
@@ -352,7 +353,7 @@ const ITEMS = [
   {
     id: 'fact.d224', layer: 'outer', group: 'outer', field: 'd224', kind: 'string',
     title: { zh: '应用版本号', en: 'Application version' },
-    description: { zh: '外层 d224，Electron app.getVersion()', en: 'Outer d224, Electron app.getVersion()' },
+    description: { zh: '外层 d224，Electron app.getVersion()。默认保持原样，使用真实 Claude 版本；需要时再手动覆盖。', en: 'Outer d224, Electron app.getVersion(). Left unchanged by default so the real Claude version is reported; override manually only if needed.' },
     placeholder: APP_VERSIONS[0],
     random: () => pick(APP_VERSIONS),
   },
@@ -748,12 +749,6 @@ const ITEMS = [
 
   // ------------------------------------------------ Claude Code CLI rewrite switches
   {
-    id: 'cli.rewriteDeviceId', layer: 'cli', group: 'cli', kind: 'bool',
-    title: { zh: '替换 device_id / rh', en: 'Rewrite device_id / rh' },
-    description: { zh: '把 CLI 遥测和 /v1/messages metadata 里的持久 device_id 与 rh 换成假值', en: 'Replace persistent device_id and rh in CLI telemetry and /v1/messages metadata' },
-    placeholder: 'true', random: () => true,
-  },
-  {
     id: 'cli.rewriteProcess', layer: 'cli', group: 'cli', kind: 'bool',
     title: { zh: '合成 process 内存/CPU 画像', en: 'Synthesize process memory/CPU profile' },
     description: { zh: '替换每个事件里的 process base64 JSON（uptime/rss/heap/CPU 等）', en: 'Replace the per-event process base64 JSON (uptime/rss/heap/CPU)' },
@@ -791,6 +786,7 @@ const ITEMS = [
   },
 ];
 
+ITEMS.push(...extraInner.ITEMS);
 const BY_ID = new Map(ITEMS.map((item) => [item.id, item]));
 const GROUPS = [
   { id: 'outer', platform: 'desktop', module: 'outer', title: { zh: '外层上报字段（设备检查请求）', en: 'Outer report fields (device-check request)' },
@@ -807,8 +803,18 @@ const GROUPS = [
     description: { zh: '远程调试器检查与 Wine 检测。', en: 'Remote debugger and Wine checks.' } },
   { id: 'inner.network', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：hosts 改写', en: 'Inner queries: hosts overrides' },
     description: { zh: '只覆盖 hosts 文件里与 Anthropic/Claude 等域名匹配的行。', en: 'Overrides matching hosts-file lines for Anthropic/Claude domains.' } },
+  { id: 'inner.extra.hardware', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充硬件与系统', en: 'Inner queries: more hardware and system' },
+    description: { zh: '其余已知原生查询：固件/显示/CPU/内存/网络表/TPM 等。默认返回全零响应或安全空值；可按查询手动填 hex 覆盖。', en: 'Remaining known native queries: firmware, display, CPU, memory, network tables, TPM, etc. Defaults are all-zero or safe null responses; enter hex to override per query.' } },
+  { id: 'inner.extra.security', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充安全与许可', en: 'Inner queries: more security and licensing' },
+    description: { zh: '其余已知安全/许可/服务检查，默认返回不存在、禁用或零值。', en: 'Remaining known security, licensing and service checks default to absent, disabled or zero.' } },
+  { id: 'inner.extra.network', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充网络与会话', en: 'Inner queries: more network and sessions' },
+    description: { zh: '其余已知网络、WTS 会话和系统信息查询。', en: 'Remaining known network, WTS session and system information queries.' } },
+  { id: 'inner.extra.system', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充系统与注册表', en: 'Inner queries: more system and registry' },
+    description: { zh: '其余已知系统注册表、环境变量、字体和设备查询。', en: 'Remaining known system registry, environment, font and device queries.' } },
+  { id: 'inner.extra.other', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：其它原生查询', en: 'Inner queries: other native queries' },
+    description: { zh: '其余未归类的已知原生查询，默认返回安全零值或空值。', en: 'Other known native queries default to safe zero or null responses.' } },
   { id: 'cli', platform: 'cli', title: { zh: 'CLI 上报字段（Claude Code）', en: 'CLI report fields (Claude Code)' },
-    description: { zh: '控制 Claude Code CLI 上报改写：device_id/rh、process 画像、env、tengu_init、CLI flags、权限字段和路径用户名。', en: 'Controls Claude Code CLI report rewriting: device_id/rh, process profile, env, tengu_init, CLI flags, permission fields and path user names.' } },
+    description: { zh: '控制 Claude Code CLI 上报改写：process 画像、env、tengu_init、CLI flags、权限字段和路径用户名；device_id、session_id、account_uuid 和 rh 保持原值。', en: 'Controls Claude Code CLI report rewriting: process profile, env, tengu_init, CLI flags, permission fields and path user names. device_id, session_id, account_uuid and rh are left unchanged.' } },
 ];
 
 function parseBool(text, fallback = false) {
@@ -1080,7 +1086,6 @@ function generateRandomProfileRules(inputPreferences) {
     'fact.d46': board.manufacturer,
     'fact.d59': diskGB,
     'fact.d68': false,
-    'fact.d224': pick(APP_VERSIONS),
     'fact.d225': int(24, 720),
     'fact.d226': int(800, 4800),
     'inner.machineGuid': uuid(),
@@ -1123,7 +1128,6 @@ function generateRandomProfileRules(inputPreferences) {
     'given.d222': false,
     'given.d223': crypto.randomBytes(96).toString('base64url'),
     'given.d39': true,
-    'cli.rewriteDeviceId': true,
     'cli.rewriteProcess': true,
     'cli.rewriteEnv': true,
     'cli.rewriteInit': true,
@@ -1133,8 +1137,11 @@ function generateRandomProfileRules(inputPreferences) {
   };
   const rules = {};
   for (const item of ITEMS) {
-    if (!Object.prototype.hasOwnProperty.call(values, item.id)) continue;
-    rules[item.id] = { mode: 'fixed', value: valueToText(item, values[item.id]) };
+    if (Object.prototype.hasOwnProperty.call(values, item.id)) {
+      rules[item.id] = { mode: 'fixed', value: valueToText(item, values[item.id]) };
+    } else if (item.extraQuery) {
+      rules[item.id] = { mode: 'fixed', value: '' };
+    }
   }
   // Input counters and mouse-down buckets naturally change from check to check.
   rules['given.d176'] = { mode: 'random', value: '' };
