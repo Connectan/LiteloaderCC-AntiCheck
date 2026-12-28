@@ -3,9 +3,11 @@
 // Generic struct builders for MEMORYSTATUSEX / SYSTEM_POWER_STATUS /
 // SYSTEM_POWER_CAPABILITIES / DISPLAY_DEVICEW were drafted with Opus 5.6 on
 // harmless unit-test fixture subtasks, then adapted to the native response
-// record layout. Everything is synthetic and derived only from the chosen
-// profile context; no host data or OS calls are used here.
+// record layout. Everything is synthetic and derived from the chosen profile
+// context; the only exception is GetTickCount64 while fact.d13 is passed
+// through, where the host's real uptime keeps both sources consistent.
 const crypto = require('node:crypto');
+const os = require('node:os');
 
 const fixed = (ctx, id) => {
   const r = ctx && ctx[id];
@@ -118,7 +120,14 @@ const dword = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(Number(n) >>> 
 const filetimeNow = () => {
   const b = Buffer.alloc(8); const t = BigInt(Date.now() + 11644473600000) * 10000n; b.writeBigUInt64LE(t, 0); return b;
 };
-const fakeSid = (rid) => `S-1-5-21-${((Math.abs(Number.parseInt(crypto.createHash('sha256').update('sid:' + (fixed({}, 'x') || '')).digest('hex').slice(0, 8), 16)) || 1234567890) % 9000000000 + 1000000000)}-${2000000000}-${1500000000}-${rid}`;
+const fakeSid = (ctx, rid) => {
+  const seed = crypto.createHash('sha256')
+    .update('sid|' + String(fixed(ctx, 'inner.machineGuid') || '') + '|' + String(fixed(ctx, 'fact.d5') || ''))
+    .digest('hex')
+    .slice(0, 8);
+  const authority = (Math.abs(Number.parseInt(seed, 16)) || 1234567890) % 9000000000 + 1000000000;
+  return `S-1-5-21-${authority}-${2000000000}-${1500000000}-${rid}`;
+};
 
 function registryValues(ctx) {
   const cpu = str(ctx, 'fact.d5', 'Intel(R) Core(TM) i7-12700K');
@@ -141,11 +150,18 @@ function registryValues(ctx) {
 }
 
 // ------------------------------------------------------------ disk / display
+function diskModelForCapacity(gb) {
+  if (gb >= 4096) return 'Samsung SSD 990 PRO 4TB';
+  if (gb >= 2048) return 'Samsung SSD 990 PRO 2TB';
+  if (gb >= 1024) return 'Samsung SSD 990 PRO 1TB';
+  if (gb >= 512) return 'Samsung SSD 870 EVO 1TB';
+  return 'Samsung SSD 870 EVO 500GB';
+}
 function diskInfo(ctx) {
   const out = Buffer.alloc(396);
   out.writeUInt32LE(40, 0); out.writeUInt32LE(396, 4); out.writeUInt32LE(0x01000000, 8);
   const serial = crypto.createHash('sha256').update('disk|' + String(fixed(ctx, 'inner.machineGuid') || '')).digest('hex').slice(0, 8).toUpperCase();
-  const model = 'Samsung SSD 990 PRO 2TB';
+  const model = diskModelForCapacity(num(ctx, 'fact.d59', 2048));
   const id = `E823_8FA6_BF53_0001_001B_448B_4238_${serial.slice(0, 4)}.`;
   const modelOff = 57, serialOff = 122, idOff = 139;
   out.writeUInt32LE(modelOff, 16); out.writeUInt32LE(serialOff, 20); out.writeUInt32LE(idOff, 24); out.writeUInt32LE(17, 28);
@@ -204,7 +220,17 @@ const encoders = {};
 encoders['f|kernel32|GlobalMemoryStatusEx|b0|64|64'] = (ctx) => record(80, successHeader(), buildMemoryStatusEx({ memoryMB: num(ctx, 'fact.d7', 32768) }));
 encoders['f|kernel32|GetPhysicallyInstalledSystemMemory|b0|8|'] = (ctx) => { const b = Buffer.alloc(24); b.writeUInt32LE(1, 0); b.writeBigUInt64LE(BigInt(num(ctx, 'fact.d7', 32768)) * 1024n, 8); return b; };
 encoders['f|kernel32|GetActiveProcessorCount|65535|0|'] = (ctx) => { const b = Buffer.alloc(16); b.writeUInt32LE(num(ctx, 'fact.d6', 16), 0); return b; };
-encoders['f|kernel32|GetTickCount64||0|'] = (ctx) => { const b = Buffer.alloc(16); b.writeBigUInt64LE(BigInt(num(ctx, 'fact.d13', 120)) * 60000n + 12000n, 0); return b; };
+const hostUptimeMs = () => {
+  try { return Math.max(0, Math.round(os.uptime() * 1000)); } catch { return 0; }
+};
+encoders['f|kernel32|GetTickCount64||0|'] = (ctx) => {
+  const b = Buffer.alloc(16);
+  const ms = fixed(ctx, 'fact.d13') !== null
+    ? BigInt(num(ctx, 'fact.d13', 120)) * 60000n + 12000n
+    : BigInt(hostUptimeMs());
+  b.writeBigUInt64LE(ms, 0);
+  return b;
+};
 encoders['f|kernel32|GetSystemPowerStatus|b0|12|'] = () => record(24, successHeader(), buildPowerStatus());
 encoders['f|powrprof|GetPwrCapabilities|b0|128|'] = () => { const b = Buffer.alloc(144); successHeader().copy(b, 0); buildPowerCapabilities().copy(b, 8); return b; };
 encoders['f|powrprof|PowerDeterminePlatformRoleEx|2|0|'] = () => { const b = Buffer.alloc(16); b.writeUInt32LE(1, 0); return b; };
@@ -267,7 +293,7 @@ encoders['v|SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion|DigitalProductId4'] 
 // registry key existence / enumeration
 encoders['k|SYSTEM\\HardwareConfig'] = (ctx) => { const guid = str(ctx, 'inner.hwProfileGuid', '{95897853-6a6c-9814-a01b-345a60cc7e46}'); return Buffer.from(guid + '\nCurrent', 'utf8'); };
 encoders['k|SYSTEM\\Setup'] = () => Buffer.from('AllowStart\nBuildUpdate\nDJOIN\nPid\nService Reporting API\nSetupCl\nStatus\nTimers\nSetupapiLogStatus', 'utf8');
-encoders['k|SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList'] = () => Buffer.from(['S-1-5-18', 'S-1-5-19', 'S-1-5-20', fakeSid(1001), fakeSid(1002), fakeSid(500)].join('\n'), 'utf8');
+encoders['k|SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\ProfileList'] = (ctx) => Buffer.from(['S-1-5-18', 'S-1-5-19', 'S-1-5-20', fakeSid(ctx, 1001), fakeSid(ctx, 1002), fakeSid(ctx, 500)].join('\n'), 'utf8');
 for (const q of [
   'k|SYSTEM\\CurrentControlSet\\Control\\CloudDomainJoin\\TenantInfo', 'k|SYSTEM\\CurrentControlSet\\Enum\\BTH',
   'k|SYSTEM\\CurrentControlSet\\Services\\frxsvc', 'k|SYSTEM\\CurrentControlSet\\Services\\BrokerAgent',
@@ -305,7 +331,7 @@ encoders['n'] = () => Buffer.from('claude.exe', 'ascii');
 encoders['y'] = () => Buffer.alloc(4);
 encoders['o'] = () => Buffer.alloc(1);
 encoders['r'] = () => dword(12);
-encoders['s'] = () => deterministic({}, 's', 4);
+encoders['s'] = (ctx) => deterministic(ctx, 's', 4);
 encoders['b'] = () => Buffer.from('00f0efcde8000000', 'hex');
 encoders['j'] = () => Buffer.from('40872e6b00000000', 'hex');
 encoders['m'] = () => { const b = Buffer.alloc(32); [5, 10, 0x6321, 0x2721, 10, 0xa0000005, 0x90, 0x60].forEach((v, i) => b.writeUInt32LE(v >>> 0, i * 4)); return b; };
@@ -334,16 +360,20 @@ function encodeStringSet(strings) {
   return Buffer.concat([...strings.map((s) => Buffer.from(String(s) + '\0', 'latin1')), Buffer.from([0])]);
 }
 function minimalSmbiosTable(ctx) {
+  const manufacturer = str(ctx, 'fact.d46', 'GenericVendor');
+  const product = str(ctx, 'fact.d45', 'Generic Desktop');
+  const serial = 'SYS-' + crypto.createHash('sha256').update('smbios|' + manufacturer + '|' + product + '|' + String(fixed(ctx, 'inner.machineGuid') || '')).digest('hex').slice(0, 10).toUpperCase();
+  const biosVendor = /ASUSTeK|Gigabyte|Micro-Star|ASRock/i.test(manufacturer) ? 'American Megatrends Inc.' : 'GenericVendor';
   const bios = Buffer.alloc(0x18);
   bios.writeUInt8(0x00, 0); bios.writeUInt8(0x18, 1); bios.writeUInt16LE(0, 2);
   bios.writeUInt8(1, 4); bios.writeUInt8(2, 5); bios.writeUInt16LE(0xe000, 6); bios.writeUInt8(3, 8);
   bios.writeUInt8(0x0f, 9); bios.writeBigUInt64LE(1n << 3n, 0x0a); bios[0x14] = 1; bios[0x16] = 0xff; bios[0x17] = 0xff;
-  const biosStrings = encodeStringSet(['GenericVendor', 'Generic BIOS 1.0', '01/01/2025']);
+  const biosStrings = encodeStringSet([biosVendor, 'Generic BIOS 1.0', '01/01/2025']);
   const system = Buffer.alloc(0x1b);
   system.writeUInt8(0x01, 0); system.writeUInt8(0x1b, 1); system.writeUInt16LE(1, 2);
   system.writeUInt8(1, 4); system.writeUInt8(2, 5); system.writeUInt8(3, 6); system.writeUInt8(4, 7);
   deterministic(ctx, 'smbios-uuid', 16).copy(system, 8); system.writeUInt8(0x06, 0x18);
-  const systemStrings = encodeStringSet(['GenericVendor', 'Generic Desktop', '1.0', 'GenericSerial']);
+  const systemStrings = encodeStringSet([manufacturer, product, '1.0', serial]);
   return Buffer.concat([bios, biosStrings, system, systemStrings]);
 }
 encoders['f|kernel32|GetSystemFirmwareTable|1381190978,0,b0,65536|65536|'] = (ctx) => {
@@ -418,4 +448,9 @@ encoders['f|kernel32|GetLogicalProcessorInformationEx|0,b8,b0|65536|65528'] = (c
   return b;
 };
 
-module.exports = { encoders };
+// Queries whose natural response changes between calls (currently time-based).
+const dynamicQueries = new Set([
+  'v|SOFTWARE\\Microsoft\\Windows Defender\\Signature Updates|SignaturesLastUpdated',
+]);
+
+module.exports = { encoders, dynamicQueries };

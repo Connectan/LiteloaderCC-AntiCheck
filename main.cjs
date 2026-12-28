@@ -522,6 +522,7 @@ module.exports = function (ctx) {
       rules: settings.rules,
       rawRules: settings.rawRules,
       preferences: settings.preferences,
+      naturalValues: catalog.naturalPreviews(settings.rules),
       crypto,
       observed: observedState(),
       stats: {

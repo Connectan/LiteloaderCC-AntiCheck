@@ -1,5 +1,5 @@
 'use strict';
-const { encoders: NATURAL } = require('./inner-natural.cjs');
+const { encoders: NATURAL, dynamicQueries: DYNAMIC_NATURAL } = require('./inner-natural.cjs');
 // Supplemental catalog entries for the remaining known umber-finch native queries.
 // Only query strings, response shapes and synthetic defaults live here; no captured host values.
 function encodeExtra(spec, value) {
@@ -137,16 +137,28 @@ const SPECS = [
 const ITEMS = SPECS.map((entry) => {
   const naturalFn = NATURAL[entry.query];
   const natural = typeof naturalFn === 'function';
+  const naturalDynamic = natural && DYNAMIC_NATURAL.has(entry.query);
+  const uptimeQuery = entry.query === 'f|kernel32|GetTickCount64||0|';
+  const defaultZh = uptimeQuery
+    ? '\n默认跟随系统真实开机时长（与外层开机分钟数一致）；也可填 hex 覆盖。'
+    : natural
+      ? (naturalDynamic ? '\n上报时自动使用自然合成值（每次重新生成，结果会变化）；一般无需修改，也可填 hex 或文本覆盖。' : '\n上报时自动使用自然合成值（固定，无需填写）；也可填 hex 或文本覆盖。')
+      : '\n默认原样透传真实系统结果；可填 hex 或文本覆盖。';
+  const defaultEn = uptimeQuery
+    ? '\nFollows the real system uptime by default (matching outer uptime minutes); enter hex to override.'
+    : natural
+      ? (naturalDynamic ? '\nReports a natural synthetic value regenerated on each check; leave blank, or enter hex / text to override.' : '\nReports a fixed natural synthetic value automatically; leave blank, or enter hex / text to override.')
+      : '\nPasses the real system result through by default; enter hex / text to override.';
   return {
     id: entry.id, layer: 'inner', group: entry.group, kind: 'string',
     query: entry.query, extraQuery: true,
     title: entry.title,
     description: {
-      zh: '原生查询：' + entry.query + (natural ? '；默认使用自然合成值，可填 hex/文本覆盖。' : '；默认原样透传，可填 hex/文本覆盖。'),
-      en: 'Native query: ' + entry.query + (natural ? '; natural synthetic default, override with hex/text.' : '; passthrough by default, override with hex/text.'),
+      zh: '原生查询：' + entry.query + defaultZh,
+      en: 'Native query: ' + entry.query + defaultEn,
     },
-    placeholder: natural ? 'natural / hex override' : 'passthrough / hex override',
-    natural,
+    placeholder: '',
+    natural, naturalDynamic,
     random: () => '',
     encode: (value, query, context) => {
       if (value !== undefined && value !== null && String(value).trim() !== '') return encodeExtra(entry.spec, value);

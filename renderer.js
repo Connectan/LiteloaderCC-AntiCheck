@@ -62,11 +62,20 @@
       keyNote: 'Saved locally in anti-check-key.json. Do not share it.',
       copyKey: 'Copy key',
       pass: 'Passthrough',
-      random: 'Random',
-      fixed: 'Manual',
+      random: 'Random each time',
+      fixed: 'Manual value',
       randomPlaceholder: 'New random value each time',
       notObserved: 'Real value not observed yet',
-      passReadonlyHint: 'Passthrough value (read-only); switch to Manual to edit',
+      passReadonlyHint: 'Real value (read-only); switch to Manual value to edit',
+      pageGuide: 'These options control what Claude desktop checks and the CLI report contain. Defaults are usually fine; rows you do not understand can be left untouched.',
+      modeLegend: 'Modes: Passthrough reports the real value; Random each time regenerates on every check; Manual value fixes the value in the box (leave empty to use the row default).',
+      naturalPlaceholder: 'Uses a natural synthetic value when reporting',
+      naturalFixedLong: 'Fixed natural synthetic value when reporting',
+      naturalNull: 'Reports null (not present)',
+      naturalOverrideHint: 'Empty = generated natural synthetic value; enter hex or text to override',
+      naturalDynamicHint: 'Natural synthetic value, regenerated on every check',
+      randomFixedHint: 'Random mode always yields this fixed value',
+      fixedHint: 'Fixed to the value in the box; edits are saved automatically',
       advanced: 'Advanced',
       rawTitle: 'Raw query overrides (JSON)',
       rawHint: 'Array of {match, encoding, value}. match is exact or a prefix ending with *; encoding is hex, base64, utf8, utf16le or null (returns null). The template below uses real query strings; entries with an empty value do not take effect.',
@@ -135,12 +144,21 @@
       keyCaptured: '捕获于 {time}',
       keyNote: '仅保存在本机插件目录的 anti-check-key.json，不要分享。',
       copyKey: '复制密钥',
-      pass: '原样',
-      random: '随机',
-      fixed: '手动',
+      pass: '原样透传',
+      random: '每次随机',
+      fixed: '手动固定',
       randomPlaceholder: '每次随机生成',
       notObserved: '尚未观察到原样值',
-      passReadonlyHint: '原样值（只读）；切换为“手动”后可编辑',
+      passReadonlyHint: '按本机真实值上报（只读）；切换为“手动固定”后可编辑',
+      pageGuide: '这些选项控制 Claude 设备检查与 CLI 上报的内容。不确定的项保持默认即可，看不懂的可以不改。',
+      modeLegend: '上报方式：原样透传＝上报本机真实值；每次随机＝每次检查重新生成；手动固定＝固定为输入框中的内容（留空时按该行默认方式处理）。',
+      naturalPlaceholder: '上报时用自然合成值',
+      naturalFixedLong: '上报时用自然合成值（固定，自动生成）',
+      naturalNull: '上报时返回空值（null）',
+      naturalOverrideHint: '留空时上报自动生成的自然合成值；填写 hex 或文本则覆盖',
+      naturalDynamicHint: '上报时用自然合成值，每次检查重新生成',
+      randomFixedHint: '每次随机的结果都是这个固定值',
+      fixedHint: '固定为输入框中的内容，修改后自动保存',
       advanced: '高级',
       rawTitle: '原始查询覆盖（JSON）',
       rawHint: '数组，每项 {match, encoding, value}。match 写完整查询或以 * 结尾的前缀；encoding 为 hex、base64、utf8、utf16le 或 null（返回 null）。下面默认列出真实查询格式，value 留空的条目不会生效，填上值后才会保存。',
@@ -209,12 +227,21 @@
       keyCaptured: '捕獲於 {time}',
       keyNote: '僅保存在本機外掛目錄的 anti-check-key.json，不要分享。',
       copyKey: '複製金鑰',
-      pass: '原樣',
-      random: '隨機',
-      fixed: '手動',
+      pass: '原樣透傳',
+      random: '每次隨機',
+      fixed: '手動固定',
       randomPlaceholder: '每次隨機產生',
       notObserved: '尚未觀察到原樣值',
-      passReadonlyHint: '原樣值（唯讀）；切換為「手動」後可編輯',
+      passReadonlyHint: '按本機真實值上報（唯讀）；切換為「手動固定」後可編輯',
+      pageGuide: '這些選項控制 Claude 裝置檢查與 CLI 上報的內容。不確定的項目保持預設即可，看不懂的可以不改。',
+      modeLegend: '上報方式：原樣透傳＝上報本機真實值；每次隨機＝每次檢查重新產生；手動固定＝固定為輸入框中的內容（留空時按該列預設方式處理）。',
+      naturalPlaceholder: '上報時用自然合成值',
+      naturalFixedLong: '上報時用自然合成值（固定，自動產生）',
+      naturalNull: '上報時回傳空值（null）',
+      naturalOverrideHint: '留空時上報自動產生的自然合成值；填寫 hex 或文字則覆蓋',
+      naturalDynamicHint: '上報時用自然合成值，每次檢查重新產生',
+      randomFixedHint: '每次隨機的結果都是這個固定值',
+      fixedHint: '固定為輸入框中的內容，修改後自動儲存',
       advanced: '進階',
       rawTitle: '原始查詢覆寫（JSON）',
       rawHint: '陣列，每項 {match, encoding, value}。match 寫完整查詢或以 * 結尾的前綴；encoding 為 hex、base64、utf8、utf16le 或 null（回傳 null）。下面預設列出真實查詢格式，value 留空的項目不會生效，填上值後才會儲存。',
@@ -634,21 +661,58 @@
           const observed = observedFor(item);
           const observedText = observed === undefined || observed === null ? '' : String(observed);
           const mode = rule.mode || 'pass';
-          const initialValue = mode === 'pass' ? observedText : mode === 'fixed' ? (rule.value || '') : '';
-          const input = ui.text({
-            value: initialValue,
-            placeholder: mode === 'pass'
-              ? (observedText === '' ? text.notObserved : (item.placeholder || ''))
-              : mode === 'random' ? text.randomPlaceholder : (item.placeholder || ''),
-            maxLength: 800,
-          }, async (value) => {
+          const natural = item.natural === true;
+          const naturalPreview = state.naturalValues && state.naturalValues[item.id];
+          let value = '';
+          let placeholder = '';
+          let hint = '';
+          if (mode === 'pass') {
+            value = observedText;
+            placeholder = observedText !== ''
+              ? (item.placeholder || '')
+              : (natural ? text.naturalPlaceholder : text.notObserved);
+            hint = text.passReadonlyHint;
+          } else if (mode === 'random') {
+            if (item.randomFixed !== undefined) {
+              value = String(item.randomFixed);
+              hint = text.randomFixedHint;
+            } else {
+              placeholder = text.randomPlaceholder;
+              hint = text.randomPlaceholder;
+            }
+          } else {
+            value = rule.value || '';
+            if (!value && natural) {
+              if (naturalPreview && naturalPreview.dynamic) {
+                placeholder = text.randomPlaceholder;
+                hint = text.naturalDynamicHint;
+              } else if (naturalPreview && naturalPreview.hex) {
+                value = naturalPreview.hex;
+                placeholder = text.naturalPlaceholder;
+                hint = text.naturalOverrideHint;
+              } else if (naturalPreview && naturalPreview.empty) {
+                placeholder = text.naturalNull;
+                hint = text.naturalOverrideHint;
+              } else if (item.naturalDynamic) {
+                placeholder = text.randomPlaceholder;
+                hint = text.naturalDynamicHint;
+              } else {
+                placeholder = text.naturalFixedLong;
+                hint = text.naturalOverrideHint;
+              }
+            } else {
+              placeholder = item.placeholder || '';
+              hint = text.fixedHint;
+            }
+          }
+          const input = ui.text({ value, placeholder, maxLength: 800 }, async (next) => {
             const current = state.rules[item.id] || { mode: 'pass', value: '' };
             if (current.mode !== 'fixed') return;
-            state = await claudePlugins.invoke(PLUGIN_ID, 'setRule', item.id, { mode: 'fixed', value });
+            state = await claudePlugins.invoke(PLUGIN_ID, 'setRule', item.id, { mode: 'fixed', value: next });
           });
-          input.style.width = '200px';
+          input.style.width = natural ? '260px' : '200px';
           input.readOnly = mode !== 'fixed';
-          input.title = mode === 'pass' ? text.passReadonlyHint : mode === 'random' ? text.randomPlaceholder : '';
+          input.title = hint;
           input.setAttribute('aria-label', localize(item.title));
           if (mode !== 'fixed') input.style.opacity = '0.86';
 
@@ -658,24 +722,25 @@
             ['fixed', text.fixed],
           ], mode, async (nextMode) => {
             const current = state.rules[item.id] || { mode: 'pass', value: '' };
-            let value = input.value;
+            let next = input.value;
             if (nextMode === 'fixed') {
-              if (value === '') value = observedText || item.placeholder || '';
+              if (next === '') next = observedText || (natural ? '' : (item.placeholder || ''));
             } else {
-              value = current.value || '';
+              next = current.value || '';
             }
             try {
-              state = await claudePlugins.invoke(PLUGIN_ID, 'setRule', item.id, { mode: nextMode, value });
+              state = await claudePlugins.invoke(PLUGIN_ID, 'setRule', item.id, { mode: nextMode, value: next });
             } catch (err) {
               draw();
               throw err;
             }
             draw();
           });
-          select.style.minWidth = '96px';
+          select.style.minWidth = '112px';
+          select.title = text.modeLegend;
           select.setAttribute('aria-label', localize(item.title) + ' mode');
           const control = HTML('div', {
-            style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:460px;',
+            style: 'display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;max-width:480px;min-width:0;',
           }, select, input);
           return ui.row({ title: localize(item.title), description: localize(item.description) }, control);
         };
@@ -721,6 +786,13 @@
             ui.toggle(state.antiBlock !== undefined ? state.antiBlock : state.enabled, async (on) => {
               state = await claudePlugins.invoke(PLUGIN_ID, 'setFlag', 'antiBlock', on);
             })))));
+
+        add(HTML('div', {
+          class: 'llcc-muted',
+          style: 'display:flex;flex-direction:column;gap:4px;padding:0 2px;font-size:12px;line-height:18px;',
+        },
+          HTML('span', { text: text.pageGuide }),
+          HTML('span', { text: text.modeLegend })));
 
         const allGroups = catalog.groups || [];
         const desktopGroups = allGroups.filter((group) => group.platform !== 'cli');

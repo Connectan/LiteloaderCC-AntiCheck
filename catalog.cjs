@@ -804,15 +804,15 @@ const GROUPS = [
   { id: 'inner.network', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：hosts 改写', en: 'Inner queries: hosts overrides' },
     description: { zh: '只覆盖 hosts 文件里与 Anthropic/Claude 等域名匹配的行。', en: 'Overrides matching hosts-file lines for Anthropic/Claude domains.' } },
   { id: 'inner.extra.hardware', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充硬件与系统', en: 'Inner queries: more hardware and system' },
-    description: { zh: '其余已知原生查询：固件/显示/CPU/内存/网络表/TPM 等。默认返回全零响应或安全空值；可按查询手动填 hex 覆盖。', en: 'Remaining known native queries: firmware, display, CPU, memory, network tables, TPM, etc. Defaults are all-zero or safe null responses; enter hex to override per query.' } },
+    description: { zh: 'Umber Finch 补充的硬件与固件查询（内存、电源、CPU、显卡、显示器、固件表、TPM 等）。每项下方标明了默认上报方式，通常保持默认即可。', en: 'Supplemental Umber Finch hardware and firmware queries (memory, power, CPU, display, firmware tables, TPM, etc.). Each row explains its default behavior; the defaults are usually fine.' } },
   { id: 'inner.extra.security', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充安全与许可', en: 'Inner queries: more security and licensing' },
-    description: { zh: '其余已知安全/许可/服务检查，默认返回不存在、禁用或零值。', en: 'Remaining known security, licensing and service checks default to absent, disabled or zero.' } },
+    description: { zh: 'Umber Finch 补充的安全、许可与服务检查。每项下方标明了默认上报方式，通常保持默认即可。', en: 'Supplemental Umber Finch security, licensing and service checks. Each row explains its default behavior; the defaults are usually fine.' } },
   { id: 'inner.extra.network', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充网络与会话', en: 'Inner queries: more network and sessions' },
-    description: { zh: '其余已知网络、WTS 会话和系统信息查询。', en: 'Remaining known network, WTS session and system information queries.' } },
+    description: { zh: 'Umber Finch 补充的网络、会话与连接表查询。每项下方标明了默认上报方式，通常保持默认即可。', en: 'Supplemental Umber Finch network, session and connection-table queries. Each row explains its default behavior; the defaults are usually fine.' } },
   { id: 'inner.extra.system', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：补充系统与注册表', en: 'Inner queries: more system and registry' },
-    description: { zh: '其余已知系统注册表、环境变量、字体和设备查询。', en: 'Remaining known system registry, environment, font and device queries.' } },
+    description: { zh: 'Umber Finch 补充的注册表、环境变量、字体与设备查询。每项下方标明了默认上报方式，通常保持默认即可。', en: 'Supplemental Umber Finch registry, environment, font and device queries. Each row explains its default behavior; the defaults are usually fine.' } },
   { id: 'inner.extra.other', platform: 'desktop', module: 'umber-finch', title: { zh: '内层查询：其它原生查询', en: 'Inner queries: other native queries' },
-    description: { zh: '其余未归类的已知原生查询，默认返回安全零值或空值。', en: 'Other known native queries default to safe zero or null responses.' } },
+    description: { zh: 'Umber Finch 其余补充原生查询。每项下方标明了默认上报方式，通常保持默认即可。', en: 'Other supplemental Umber Finch native queries. Each row explains its default behavior; the defaults are usually fine.' } },
   { id: 'cli', platform: 'cli', title: { zh: 'CLI 上报字段（Claude Code）', en: 'CLI report fields (Claude Code)' },
     description: { zh: '控制 Claude Code CLI 上报改写：process 画像、env、tengu_init、CLI flags、权限字段和路径用户名；device_id、session_id、account_uuid 和 rh 保持原值。', en: 'Controls Claude Code CLI report rewriting: process profile, env, tengu_init, CLI flags, permission fields and path user names. device_id, session_id, account_uuid and rh are left unchanged.' } },
 ];
@@ -946,6 +946,19 @@ function matchesRawRule(rule, e) {
   if (!match) return false;
   return match.endsWith('*') ? e.startsWith(match.slice(0, -1)) : e === match;
 }
+// The value of item.random() when it is a constant arrow function, for the UI.
+function randomFixedText(item) {
+  if (typeof item.random !== 'function') return undefined;
+  const source = Function.prototype.toString.call(item.random).trim();
+  if (!/^\(\)\s*=>\s*(?:true|false|-?\d+(?:\.\d+)?|'[^']*'|"[^"]*")$/.test(source)) return undefined;
+  try {
+    const text = valueToText(item, item.random());
+    return text === '' ? undefined : text;
+  } catch {
+    return undefined;
+  }
+}
+
 function publicCatalog() {
   return {
     groups: GROUPS,
@@ -954,9 +967,40 @@ function publicCatalog() {
       id: item.id, layer: item.layer, group: item.group, kind: item.kind,
       title: item.title, description: item.description, placeholder: item.placeholder ?? '',
       query: item.query ?? (item.layer === 'inner' && item.id === 'inner.vmPresence' ? '多个 v| 服务键' : undefined),
+      natural: item.natural === true, naturalDynamic: item.naturalDynamic === true,
+      randomFixed: randomFixedText(item),
     })),
     rawTemplate: rawTemplate(),
   };
+}
+
+// Natural synthetic responses for rules that leave the manual value empty:
+// short fixed results are shown in the UI, long ones and dynamic ones are not.
+function naturalPreviews(rules) {
+  const out = {};
+  for (const item of ITEMS) {
+    if (!item.natural || item.naturalDynamic) continue;
+    const rule = normalizeRule(rules && rules[item.id]);
+    if (rule.mode !== 'fixed' || rule.value !== '') continue;
+    // While fact.d13 is passthrough, GetTickCount64 follows the live uptime too.
+    if (item.query === 'f|kernel32|GetTickCount64||0|'
+      && normalizeRule(rules && rules['fact.d13']).mode !== 'fixed') {
+      out[item.id] = { dynamic: true };
+      continue;
+    }
+    let value;
+    try {
+      value = resolveItemValue(item, { mode: 'fixed', value: '' }, item.query, rules || {});
+    } catch {
+      continue;
+    }
+    if (value === null || value === undefined) { out[item.id] = { empty: true }; continue; }
+    try {
+      const hex = Buffer.from(value).toString('hex');
+      out[item.id] = hex.length <= 400 ? { hex } : { long: true };
+    } catch { /* not a buffer; skip the preview */ }
+  }
+  return out;
 }
 function applyFacts(facts, rules) {
   let changed = false;
@@ -1019,8 +1063,10 @@ function generateRandomProfileRules(inputPreferences) {
   const board = pick(boardPool.length ? boardPool : hardware.MOTHERBOARDS);
   const socketCpus = hardware.CPUS.filter((entry) => entry.socket === board.socket);
   let cpuPool = socketCpus;
-  if (preferences.hardware === 'entry') cpuPool = socketCpus.filter((entry) => entry.tier !== 'high');
-  else if (preferences.hardware === 'high') cpuPool = socketCpus.filter((entry) => entry.tier === 'high');
+  if (preferences.hardware === 'entry') {
+    const lowCpus = socketCpus.filter((entry) => entry.tier === 'low');
+    cpuPool = lowCpus.length ? lowCpus : socketCpus.filter((entry) => entry.tier !== 'high');
+  } else if (preferences.hardware === 'high') cpuPool = socketCpus.filter((entry) => entry.tier === 'high');
   else if (board.tier === 'high') cpuPool = socketCpus.filter((entry) => entry.tier !== 'low');
   else if (board.tier === 'low') cpuPool = socketCpus.filter((entry) => entry.tier !== 'high');
   if (!cpuPool.length) cpuPool = socketCpus.length ? socketCpus : hardware.CPUS;
@@ -1042,22 +1088,24 @@ function generateRandomProfileRules(inputPreferences) {
     AM4: 64, LGA1151: 64, LGA1200: 64,
     LGA1700: 128, AM5: 128, LGA1851: 128,
   }[board.socket] || 64;
-  const ddr4Board = /DDR4|\bD4\b/i.test(board.product);
-  const memoryPool = (memoryByTier[cpu.tier] || hardware.MEMORY_MB).filter((mb) => {
-    if (!hardware.MEMORY_MB.includes(mb)) return false;
+  const oldPlatform = board.socket === 'AM4' || board.socket === 'LGA1151' || board.socket === 'LGA1200';
+  const ddr4Board = oldPlatform || /DDR4|\bD4\b/i.test(board.product);
+  const allowedMemory = hardware.MEMORY_MB.filter((mb) => {
     if (mb > socketMemoryMaxGB * 1024) return false;
-    // 48 GB DIMM kits are common on DDR5, not on older DDR4 desktops.
-    if (mb === 49152 && (ddr4Board || socketMemoryMaxGB <= 64)) return false;
+    // 48/96 GB kits are common on DDR5, not on older DDR4 desktops.
+    if ((mb === 49152 || mb === 98304) && ddr4Board) return false;
     return true;
   });
-  const memoryMB = pick(memoryPool.length ? memoryPool : hardware.MEMORY_MB);
+  const memoryTier = preferences.hardware === 'entry' ? 'low' : preferences.hardware === 'high' ? 'high' : cpu.tier;
+  const memoryPool = (memoryByTier[memoryTier] || allowedMemory).filter((mb) => allowedMemory.includes(mb));
+  const memoryMB = pick(memoryPool.length ? memoryPool : (allowedMemory.length ? allowedMemory : [16384]));
   const diskByTier = {
     low: [256, 512, 1024],
     mid: [512, 1024, 2048],
     high: [1024, 2048, 4096],
   };
-  const diskCandidates = (diskByTier[cpu.tier] || [512, 1024, 2048]).filter((gb) =>
-    (board.socket === 'LGA1151' || board.socket === 'LGA1200' || board.socket === 'AM4') ? gb <= 2048 : true);
+  const diskTier = preferences.hardware === 'entry' ? 'low' : preferences.hardware === 'high' ? 'high' : cpu.tier;
+  const diskCandidates = (diskByTier[diskTier] || [512, 1024, 2048]).filter((gb) => (oldPlatform ? gb <= 2048 : true));
   const diskGB = pick(diskCandidates.length ? diskCandidates : [512, 1024]);
   const buildNumber = profile.buildLab.split('.')[0];
   const buildString = `${profile.buildLab}+${profile.ubr}`;
@@ -1164,5 +1212,6 @@ module.exports = {
   ITEMS, GROUPS, BY_ID, VM_QUERIES, REGION_PROFILES, REGION_USER_NAMES, DISPLAY_SETS, PREFERENCES, normalizePreferences,
   normalizeRule, normalizeRawRules, parseValue, valueToText, randomValue,
   resolveItemValue, resolveGivenValue, findInnerItem, valueFromAsk, encodeRawRule, matchesRawRule, publicCatalog, applyFacts,
+  naturalPreviews,
   generateRandomProfileRules, recommendedRules, rawTemplate,
 };
