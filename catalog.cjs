@@ -39,6 +39,8 @@ const REGION_USER_NAMES = {
   FI: ['Eino', 'Vaino', 'Onni', 'Leo', 'Elias', 'Oliver', 'Aatos', 'Oiva', 'Eemeli', 'Toivo'],
   JP: ['Haruto', 'Yuto', 'Ren', 'Sota', 'Yuki', 'Kaito', 'Riku', 'Sora', 'Takumi', 'Daiki'],
   KR: ['Minjun', 'Jihoon', 'Seojun', 'Doyun', 'Hyunwoo', 'Junseo', 'Jiwon', 'Taeyang', 'Sungmin', 'Jaewon'],
+  SG: ['Weiming', 'Junhao', 'Zhiwei', 'Jiale', 'Ethan', 'Ryan', 'Sean', 'Marcus', 'Joshua', 'Isaac'],
+  CH: ['Luca', 'Noah', 'Leo', 'Elias', 'Matteo', 'Julian', 'Nico', 'Tim', 'Fabian', 'Simon'],
 };
 const randomUserDataPath = (name) => `C:\\Users\\${name || pick(USER_NAMES)}\\AppData\\Roaming\\Claude`;
 // Windows hardware-profile GUIDs are normally v1-style and commonly end with the
@@ -69,6 +71,9 @@ const REGION_PROFILES = [
   { locale: 'fi-FI', country: 'FI', timezone: 'Europe/Helsinki', languages: ['fi-FI', 'fi'] },
   { locale: 'ja-JP', country: 'JP', timezone: 'Asia/Tokyo', languages: ['ja-JP', 'ja'] },
   { locale: 'ko-KR', country: 'KR', timezone: 'Asia/Seoul', languages: ['ko-KR', 'ko'] },
+  { locale: 'en-SG', country: 'SG', timezone: 'Asia/Singapore', languages: ['en-SG', 'en'] },
+  { locale: 'de-CH', country: 'CH', timezone: 'Europe/Zurich', languages: ['de-CH', 'de'] },
+  { locale: 'fr-CH', country: 'CH', timezone: 'Europe/Zurich', languages: ['fr-CH', 'fr'] },
   { locale: 'en-AU', country: 'AU', timezone: 'Australia/Sydney', languages: ['en-AU', 'en'] },
   { locale: 'en-NZ', country: 'NZ', timezone: 'Pacific/Auckland', languages: ['en-NZ', 'en'] },
 ];
@@ -92,10 +97,22 @@ const PREFERENCES = {
       { value: 'GB', label: { zh: '英国', en: 'United Kingdom' } },
       { value: 'CA', label: { zh: '加拿大', en: 'Canada' } },
       { value: 'AU', label: { zh: '澳大利亚', en: 'Australia' } },
+      { value: 'NZ', label: { zh: '新西兰', en: 'New Zealand' } },
+      { value: 'IE', label: { zh: '爱尔兰', en: 'Ireland' } },
       { value: 'DE', label: { zh: '德国', en: 'Germany' } },
       { value: 'FR', label: { zh: '法国', en: 'France' } },
+      { value: 'NL', label: { zh: '荷兰', en: 'Netherlands' } },
+      { value: 'CH', label: { zh: '瑞士', en: 'Switzerland' } },
+      { value: 'SE', label: { zh: '瑞典', en: 'Sweden' } },
+      { value: 'NO', label: { zh: '挪威', en: 'Norway' } },
+      { value: 'DK', label: { zh: '丹麦', en: 'Denmark' } },
+      { value: 'FI', label: { zh: '芬兰', en: 'Finland' } },
+      { value: 'PL', label: { zh: '波兰', en: 'Poland' } },
+      { value: 'ES', label: { zh: '西班牙', en: 'Spain' } },
+      { value: 'IT', label: { zh: '意大利', en: 'Italy' } },
       { value: 'JP', label: { zh: '日本', en: 'Japan' } },
       { value: 'KR', label: { zh: '韩国', en: 'South Korea' } },
+      { value: 'SG', label: { zh: '新加坡', en: 'Singapore' } },
     ],
   },
   hardware: {
